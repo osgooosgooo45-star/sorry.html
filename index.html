@@ -241,6 +241,7 @@
 @media(min-width:768px){#pro-wrap{padding:24px!important}.pro-card{padding:22px}.pro-grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.pro-chip{font-size:15px}.pro-table{font-size:15px}.pro-table th,.pro-table td{padding:12px}.live-body .btn{font-size:clamp(16px,2vw,26px)}.live-body .logpanel{font-size:15px}.pro-card .pro-action{width:auto;min-width:180px;padding-inline:20px}.list:not(#pro-wrap){scrollbar-width:thin}}
 @media(max-width:480px){.pro-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pro-chip{font-size:12px;padding:8px 5px;overflow-wrap:anywhere}#pro-wrap{padding:10px!important}.pro-card{padding:12px}.suite-table table{min-width:400px}.live-body .btn{font-size:clamp(10px,3vw,14px)}}
 .suite-dark{color-scheme:dark;--bg:#101c2b;--bg-grey:#172637;--divider:#314156;--text:#edf4fb;--subtext:#b8c9de}.suite-dark #pro-wrap{background:#0e1825!important}.suite-dark .pro-card{background:#192b3e;border-color:#374b60}.suite-dark .pro-card h3,.suite-dark .pro-card p,.suite-dark .pro-card label,.suite-dark .pro-table th,.suite-dark .pro-table td{color:#e4effb}.suite-dark .pro-chip,.suite-dark .pro-kpi{background:#293d52;color:#ecf5ff}.suite-dark .pro-chip.active{background:#2278af}.suite-dark .pro-kpi b,.suite-dark .pro-kpi small{color:#e4effb}.suite-dark .pro-input{background:#112131;color:#edf4fb;border-color:#526578}.suite-dark .pro-table td,.suite-dark .pro-table th{border-color:#41596b}
+.match-rules-list{padding:16px;width:100%;max-width:720px;margin:0 auto;min-height:0}.match-rules-list .pro-card{padding:18px}.match-rules-list label{font-weight:700}.match-rules-footer{flex:0 0 auto;padding:10px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--divider);background:var(--bg)}.match-rules-footer .bigbtn{display:block;width:100%;max-width:688px;margin:0 auto;border:0;cursor:pointer}#match-rules-summary{font-weight:700;color:#17618c}.suite-dark #match-rules-summary{color:#add9ff}#clockrow{overflow-x:auto;min-width:0}#clockrow .digit{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -278,6 +279,22 @@
     </div>
   </div>
 
+  <!-- MATCH RULES -->
+  <div class="screen" id="screen-match-rules">
+    <div class="topbar"><button class="iconbtn" id="btn-back-match-rules" type="button" aria-label="Буцах"><span class="backchevron">‹</span></button><div class="title">Тоглолтын дүрэм</div><div style="width:44px"></div></div>
+    <div class="list match-rules-list"><section class="pro-card">
+      <h3 id="match-rules-teams"></h3>
+      <label for="match-best-of">Тоглох сет (Best of)</label>
+      <select id="match-best-of" class="pro-input"><option value="1">BO1 · 1 сет хожих</option><option value="3">BO3 · 2 сет хожих</option><option value="5" selected>BO5 · 3 сет хожих</option><option value="7">BO7 · 4 сет хожих</option></select>
+      <label for="match-set-points">Нэг сетийн оноо</label>
+      <select id="match-set-points" class="pro-input"><option value="5">5</option><option value="7">7</option><option value="11">11</option><option value="15">15</option><option value="21">21</option><option value="25" selected>25</option></select>
+      <label for="match-final-points">Шийдвэрлэх сетийн оноо</label>
+      <select id="match-final-points" class="pro-input"><option value="same">Бусад сеттэй ижил</option><option value="5">5</option><option value="7">7</option><option value="11">11</option><option value="15" selected>15</option><option value="21">21</option><option value="25">25</option></select>
+      <p id="match-rules-summary" role="status"></p>
+      <p>Сет хожихын тулд 2 онооны зөрүүтэй байна. Дүрэм тоглолт эхэлсний дараа өөрчлөгдөхгүй.</p>
+    </section></div>
+    <div class="match-rules-footer"><button class="bigbtn" id="btn-match-rules-confirm" type="button">Гарааны байрлал сонгох →</button></div>
+  </div>
   <!-- SAVED MATCHES -->
   <div class="screen" id="screen-saved">
     <div class="topbar">
@@ -1322,8 +1339,9 @@ function ensureLeagueStat(league, teamId){
   return league.pointsTable[teamId];
 }
 function vnlPoints(winnerSets, loserSets){
-  if(winnerSets===3 && loserSets<=1) return {win:3, lose:0};
-  if(winnerSets===3 && loserSets===2) return {win:2, lose:1};
+  if(winnerSets===1 && loserSets===0) return {win:3, lose:0};
+  if([2,3,4].includes(winnerSets) && loserSets<=winnerSets-2) return {win:3, lose:0};
+  if([2,3,4].includes(winnerSets) && loserSets===winnerSets-1) return {win:2, lose:1};
   return {win:1, lose:0};
 }
 function applyLeaguePoints(m){
@@ -1815,7 +1833,7 @@ function renderPvpBracketTab(league){
 }
 function startPvpMatch(league, roundIdx, slotIdx){
   var fx = league.pvpBracket.rounds[roundIdx][slotIdx];
-  startMatch(fx.homeTeamId, fx.awayTeamId, league.id);
+  if(!startMatch(fx.homeTeamId, fx.awayTeamId, league.id))return;
   pendingPvpStage = {leagueId: league.id, roundIdx: roundIdx, slotIdx: slotIdx};
 }
 var pendingPvpStage = null;
@@ -1920,7 +1938,7 @@ function bindPlayoffRowTaps(league){
 }
 function startPlayoffMatch(league, stageKey){
   var fx = league.playoff[stageKey];
-  startMatch(fx.homeTeamId, fx.awayTeamId, league.id);
+  if(!startMatch(fx.homeTeamId, fx.awayTeamId, league.id))return;
   pendingPlayoffStage = {leagueId: league.id, stageKey: stageKey};
 }
 var pendingPlayoffStage = null;
@@ -3628,7 +3646,26 @@ function runAndRenderSimulation(home, away, homeMmr, awayMmr){
 /* ---------- LIVE MATCH ENGINE ---------- */
 var match = null; // {homeTeam, awayTeam, sets:[{home,away}], curHome,curAway,tolHome,tolAway,log:[],serve:'home'/'away', stats:{}}
 
+/* Per-match settings are persisted with the match; legacy records retain BO5 25/15. */
+var matchRulesPending=null;
+function normalizeMatchRules(r){r=r||{};var best=Number(r.bestOf),points=Number(r.setPoints),last=Number(r.finalPoints);if(![1,3,5,7].includes(best))best=5;if(![5,7,11,15,21,25].includes(points))points=25;if(![5,7,11,15,21,25].includes(last))last=r.finalPoints==='same'?points:Math.min(15,points);return{bestOf:best,setPoints:points,finalPoints:best===1?points:last};}
+function setsNeeded(r){return (normalizeMatchRules(r).bestOf+1)/2;}
+function targetForSet(m){var r=normalizeMatchRules(m.rules);return r.bestOf>1&&m.setIndex===r.bestOf?r.finalPoints:r.setPoints;}
+function matchRuleLabel(r){r=normalizeMatchRules(r);return 'BO'+r.bestOf+' · '+r.setPoints+' оноо'+(r.bestOf>1?' · шийдвэрлэх '+r.finalPoints:'');}
+function readMatchRules(){var p=document.getElementById('match-set-points').value,final=document.getElementById('match-final-points').value;return normalizeMatchRules({bestOf:document.getElementById('match-best-of').value,setPoints:p,finalPoints:final==='same'?p:final});}
+function renderMatchRules(){var r=readMatchRules();document.getElementById('match-final-points').disabled=r.bestOf===1;document.getElementById('match-rules-summary').textContent=matchRuleLabel(r)+' · '+setsNeeded(r)+' сет түрүүлж хожвол ялна.';}
+['match-best-of','match-set-points','match-final-points'].forEach(function(id){document.getElementById(id).addEventListener('change',function(){if(id==='match-set-points'){document.getElementById('match-final-points').value=Number(this.value)<=15?'same':'15';}renderMatchRules();});});
+document.getElementById('btn-back-match-rules').addEventListener('click',function(){if(!matchRulesPending)return;var p=matchRulesPending;matchRulesPending=null;pendingPvpStage=null;pendingPlayoffStage=null;if(p.returnScreen==='screen-match-preview')matchPreviewPending={homeId:p.homeId,awayId:p.awayId,leagueId:p.leagueId};showScreen(p.returnScreen);});
+document.getElementById('btn-match-rules-confirm').addEventListener('click',function(){if(!matchRulesPending)return;var p=matchRulesPending,r=readMatchRules();matchRulesPending=null;beginMatch(p.homeId,p.awayId,p.leagueId,r);});
 function startMatch(homeId, awayId, leagueId){
+  pendingPvpStage=null;pendingPlayoffStage=null;
+  var reg=suiteState().registrations[leagueId]||{};if([homeId,awayId].some(function(id){return reg[id]&&reg[id].status!=='Баталгаатай';})){toast('Багийн бүртгэлийг Admin батална уу');return false;}
+  var home=DB.teams.find(function(t){return t.id===homeId;}),away=DB.teams.find(function(t){return t.id===awayId;});if(!home||!away||homeId===awayId){toast('Хоёр өөр баг сонгоно уу');return false;}
+  var active=document.querySelector('.screen.active');matchRulesPending={homeId:homeId,awayId:awayId,leagueId:leagueId,returnScreen:active?active.id:'screen-newmatch'};
+  document.getElementById('match-rules-teams').textContent=home.name+' — '+away.name;
+  document.getElementById('match-best-of').value='5';document.getElementById('match-set-points').value='25';document.getElementById('match-final-points').value='15';renderMatchRules();showScreen('screen-match-rules');return true;
+}
+function beginMatch(homeId, awayId, leagueId, rules){
   var reg=suiteState().registrations[leagueId]||{};if([homeId,awayId].some(function(id){return reg[id]&&reg[id].status!=='Баталгаатай';})){toast('Багийн бүртгэлийг Admin батална уу');return;}
   var home = DB.teams.find(function(t){return t.id===homeId;});
   var away = DB.teams.find(function(t){return t.id===awayId;});
@@ -3639,6 +3676,7 @@ function startMatch(homeId, awayId, leagueId){
   }
   match = {
     id: uid(), date: new Date().toISOString(),
+    rules:normalizeMatchRules(rules),
     homeTeam: home, awayTeam: away,
     sets: [], curHome:0, curAway:0, setIndex:1,
     tolHome:2, tolAway:2, serve:'home',
@@ -3672,7 +3710,8 @@ function renderClock(){
   });
   var setnum = document.createElement('div');
   setnum.className = 'digit white';
-  setnum.textContent = match.setIndex;
+  setnum.textContent = 'S'+(match.completed?match.sets.length:match.setIndex)+' / BO'+normalizeMatchRules(match.rules).bestOf;
+  setnum.title='Сетийн зорилго: '+targetForSet(match);
   row.appendChild(setnum);
 }
 function renderTol(){
@@ -3684,7 +3723,7 @@ function renderLog(){
   panel.innerHTML = '';
   var header = document.createElement('div');
   header.className = 'setheader';
-  header.innerHTML = '<span>Set '+match.setIndex+'</span><span>Home: '+match.curHome+' - Away: '+match.curAway+'</span>';
+  header.innerHTML = '<span>Set '+match.setIndex+' · '+targetForSet(match)+' оноо</span><span>Home: '+match.curHome+' - Away: '+match.curAway+'</span>';
   panel.appendChild(header);
   match.log.slice().reverse().forEach(function(e){
     if(e.kind==='stat'){
@@ -3764,7 +3803,7 @@ function addPoint(side, desc){
 
 function checkSetEnd(){
   var h=match.curHome, a=match.curAway;
-  var target = (match.setIndex===5) ? 15 : 25;
+  var target = targetForSet(match);
   if((h>=target || a>=target) && Math.abs(h-a)>=2){
     completeSet();
   }
@@ -3776,10 +3815,11 @@ function completeSet(){
   match.curHome=0; match.curAway=0; match.setIndex++;
   match.tolHome=2; match.tolAway=2;
   match.subsHome=0; match.subsAway=0;
-  if(homeWins>=3 || awayWins>=3){
+  if(homeWins>=setsNeeded(match.rules) || awayWins>=setsNeeded(match.rules)){
     endMatch();
   } else {
     toast('Set дууслаа');
+    match.rotationHome=[];match.rotationAway=[];saveMatchToDB();
     openLineupSetup();
   }
 }
@@ -3856,6 +3896,7 @@ function saveMatchToDB(){
   var totalAway = match.sets.filter(function(s){return s.away>s.home;}).length;
   var record = {
     id: match.id, date: match.date,
+    rules:normalizeMatchRules(match.rules),
     homeTeamId: match.homeTeam.id, awayTeamId: match.awayTeam.id,
     homeTeamName: match.homeTeam.name, awayTeamName: match.awayTeam.name,
     homeRoster:match.homeTeam.players.map(snapshotPlayer),awayRoster:match.awayTeam.players.map(snapshotPlayer),
@@ -3914,7 +3955,7 @@ function openLineupSetup(){
 }
 function renderLineupScreen(){
   var team = lineupStage==='home' ? match.homeTeam : match.awayTeam;
-  document.getElementById('lineup-title').textContent = 'Set '+match.setIndex+' — Эхний байрлал';
+  document.getElementById('lineup-title').textContent = 'Set '+match.setIndex+' · BO'+normalizeMatchRules(match.rules).bestOf+' · '+targetForSet(match)+' оноо';
   document.getElementById('lineup-teamname').textContent = (lineupStage==='home'?'(H) ':'(A) ')+team.name;
   renderLineupAiNote(team);
   var sel = lineupStage==='home' ? lineupHomeSel : lineupAwaySel;
@@ -4786,7 +4827,8 @@ function openMatchDetail(m){
   var timeStr = d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
   document.getElementById('matchdetail-title').textContent = m.completed ? 'Match Complete' : 'Match In Progress';
   document.getElementById('matchdetail-date').textContent = 'Match Date: '+dateStr+' ('+timeStr+')';
-  var maxSets = Math.max(3, m.sets.length + (m.completed?0:1));
+  document.getElementById('matchdetail-date').textContent += ' · '+matchRuleLabel(m.rules);
+  var maxSets = Math.max(normalizeMatchRules(m.rules).bestOf, m.sets.length + (m.completed?0:1));
   var headCells = '';
   for(var i=0;i<maxSets;i++){ headCells += '<th style="background:#5a5a5e;color:#fff;padding:8px;font-size:14px;">S'+(i+1)+'</th>'; }
   function setCell(setsArr, idx, key){
@@ -4849,6 +4891,7 @@ function resumeMatch(m){
   var away = DB.teams.find(function(t){return t.id===m.awayTeamId;}) || {id:m.awayTeamId, name:m.awayTeamName, players:[]};
   match = {
     id: m.id, date: m.date, homeTeam: home, awayTeam: away,
+    rules:normalizeMatchRules(m.rules),
     sets: m.sets || [], curHome: m.curHome||0, curAway: m.curAway||0, setIndex: m.setIndex||1,
     tolHome: (m.tolHome!==undefined?m.tolHome:2), tolAway: (m.tolAway!==undefined?m.tolAway:2),
     serve: m.serve||'home', log: m.log||[], statsHome: m.statsHome||{}, statsAway: m.statsAway||{}, completed:false,
@@ -5154,7 +5197,7 @@ function suiteBracket(w){var c=card(w,'Tournament Draw'),l=chooseLeagueStudio(c)
 function suiteLineupCaptured(m){var item=suiteState().lineups[m.id];if(item)return item;var log=(m.log||[]).find(function(e){return e.rotationHomeBefore&&e.rotationAwayBefore;});return log?{home:log.rotationHomeBefore,away:log.rotationAwayBefore,captured:'Эхний rally'}:null;}
 function suiteRosterNames(m,side,ids){var roster=historicalTeam(m,side).players;return (ids||[]).map(function(id,i){var p=roster.find(function(x){return x.id===id;});return ['P'+(i+1),p?'#'+p.number+' '+displayName(p):'—'];});}
 function suiteMatchStatus(m){return !m.completed?'Явагдаж байна':m.approval==='pending'?'Батлах хүлээгдэж байна':m.approval==='approved'?'Баталсан':'Өмнөх бүртгэл';}
-function suiteScoreRows(m){var r=suiteState().referees[m.id]||{},lines=[['Тоглолт',m.homeTeamName+' – '+m.awayTeamName],['Огноо',m.date],['Үр дүн',m.homeSets+':'+m.awaySets],['Төлөв',suiteMatchStatus(m)],['1-р шүүгч',r.first||'—'],['2-р шүүгч',r.second||'—'],['Оноо бүртгэгч',r.scorer||'—'],['Тэмдэглэл',r.note||'—']];(m.sets||[]).forEach(function(s,i){lines.push(['Set '+(i+1),s.home+':'+s.away]);});var lineup=suiteLineupCaptured(m);if(lineup){['home','away'].forEach(function(side){lines.push([side==='home'?m.homeTeamName:m.awayTeamName,'Гарааны бүрэлдэхүүн']);suiteRosterNames(m,side,lineup[side]).forEach(function(row){lines.push(row);});});}return lines;}
+function suiteScoreRows(m){var r=suiteState().referees[m.id]||{},lines=[['Тоглолт',m.homeTeamName+' – '+m.awayTeamName],['Огноо',m.date],['Үр дүн',m.homeSets+':'+m.awaySets],['Дүрэм',matchRuleLabel(m.rules)],['Төлөв',suiteMatchStatus(m)],['1-р шүүгч',r.first||'—'],['2-р шүүгч',r.second||'—'],['Оноо бүртгэгч',r.scorer||'—'],['Тэмдэглэл',r.note||'—']];(m.sets||[]).forEach(function(s,i){lines.push(['Set '+(i+1),s.home+':'+s.away]);});var lineup=suiteLineupCaptured(m);if(lineup){['home','away'].forEach(function(side){lines.push([side==='home'?m.homeTeamName:m.awayTeamName,'Гарааны бүрэлдэхүүн']);suiteRosterNames(m,side,lineup[side]).forEach(function(row){lines.push(row);});});}return lines;}
 function suiteCSV(rows,name){var escape=function(v){var x=String(v==null?'':v);if(/^[=+\-@\t\r\n]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';};downloadBlob(new Blob(['\uFEFF'+rows.map(function(r){return r.map(escape).join(',');}).join('\r\n')],{type:'text/csv;charset=utf-8'}),name+'.csv');}
 function suitePrint(title,rows){var w=window.open('','_blank');if(!w){toast('Popup зөвшөөрнө үү');return;}var d=w.document;d.title=title;var st=d.createElement('style');st.textContent='body{font:15px system-ui;margin:32px;color:#152b40}table{width:100%;border-collapse:collapse}td{padding:9px;border:1px solid #bbb}h1{font-size:24px}@media print{button{display:none}}';d.head.appendChild(st);var h=d.createElement('h1');h.textContent=title;d.body.appendChild(h);var t=d.createElement('table');rows.forEach(function(row){var tr=d.createElement('tr');row.forEach(function(v){var td=d.createElement('td');td.textContent=v;tr.appendChild(td);});t.appendChild(tr);});d.body.appendChild(t);var b=d.createElement('button');b.textContent='Print / Save PDF';b.onclick=function(){w.print();};d.body.appendChild(b);}
 function suiteProtocol(w){var c=card(w,'Digital Scoresheet'),m=chooseMatch(c);if(!m)return;var rows=suiteScoreRows(m);tableStudio(c,['Талбар','Утга'],rows);msg(c,'Дотоод тоглолтын протокол; холбооны албан ёсны баталгаажуулсан маягт биш.');act(c,'PDF хэвлэх / хадгалах',function(){suitePrint('Scorebook+ · Digital Scoresheet',rows);});act(c,'Excel CSV татах',function(){suiteCSV([['Талбар','Утга']].concat(rows),'scoresheet-'+m.id);});var top=getTopScorers(m);if(top.length)msg(c,'Тэргүүлэх онооч: '+top.map(function(x){return posterName(x);}).join(', ')+' · '+top[0].points+' оноо');var potm=m.mvpPlayerId&&historicalTeam(m,m.mvpSide==='away'?'away':'home').players.find(function(p){return p.id===m.mvpPlayerId;});msg(c,'Player of the Match: '+(potm?displayName(potm):'Сонгоогүй'));}
