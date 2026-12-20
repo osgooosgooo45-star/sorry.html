@@ -242,7 +242,7 @@
 @media(max-width:480px){.pro-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pro-chip{font-size:12px;padding:8px 5px;overflow-wrap:anywhere}#pro-wrap{padding:10px!important}.pro-card{padding:12px}.suite-table table{min-width:400px}.live-body .btn{font-size:clamp(10px,3vw,14px)}}
 .suite-dark{color-scheme:dark;--bg:#101c2b;--bg-grey:#172637;--divider:#314156;--text:#edf4fb;--subtext:#b8c9de}.suite-dark #pro-wrap{background:#0e1825!important}.suite-dark .pro-card{background:#192b3e;border-color:#374b60}.suite-dark .pro-card h3,.suite-dark .pro-card p,.suite-dark .pro-card label,.suite-dark .pro-table th,.suite-dark .pro-table td{color:#e4effb}.suite-dark .pro-chip,.suite-dark .pro-kpi{background:#293d52;color:#ecf5ff}.suite-dark .pro-chip.active{background:#2278af}.suite-dark .pro-kpi b,.suite-dark .pro-kpi small{color:#e4effb}.suite-dark .pro-input{background:#112131;color:#edf4fb;border-color:#526578}.suite-dark .pro-table td,.suite-dark .pro-table th{border-color:#41596b}
 .match-rules-list{padding:16px;width:100%;max-width:720px;margin:0 auto;min-height:0}.match-rules-list .pro-card{padding:18px}.match-rules-list label{font-weight:700}.match-rules-footer{flex:0 0 auto;padding:10px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--divider);background:var(--bg)}.match-rules-footer .bigbtn{display:block;width:100%;max-width:688px;margin:0 auto;border:0;cursor:pointer}#match-rules-summary{font-weight:700;color:#17618c}.suite-dark #match-rules-summary{color:#add9ff}#clockrow{overflow-x:auto;min-width:0}#clockrow .digit{flex-shrink:0}
-</style>
+.news-graphic{--news-a:#102f48;--news-b:#076c80;--news-accent:#c2ff6c;background:linear-gradient(135deg,var(--news-a),var(--news-b));color:white;border-radius:16px;padding:20px;margin:12px 0;overflow:hidden;box-shadow:0 8px 18px #152b4022;border-top:5px solid var(--news-accent)}.news-label{letter-spacing:.08em;font-size:12px;font-weight:800;color:var(--news-accent)}.news-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;text-align:center;margin:18px 0}.news-score span{font-size:clamp(14px,3vw,22px);font-weight:800;overflow-wrap:anywhere}.news-score strong{font-size:clamp(30px,7vw,56px);font-variant-numeric:tabular-nums;color:var(--news-accent);white-space:nowrap}.news-sets{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.news-sets span{padding:6px 9px;background:#ffffff24;border-radius:6px;font-size:12px}.news-highlight{display:flex;align-items:center;gap:15px;margin-top:18px;padding:12px;background:#ffffff16;border-radius:12px}.news-highlight img{width:90px;height:110px;object-fit:cover;border-radius:8px}.news-highlight strong{display:block;font-size:20px;color:white}.news-highlight small{color:var(--news-accent);font-weight:700}.news-layout-1 .news-highlight{flex-direction:row-reverse;text-align:right;justify-content:space-between}.news-layout-2 .news-score{grid-template-columns:1fr 1fr}.news-layout-2 .news-score strong{grid-column:1/-1;grid-row:1}.news-layout-2 .news-highlight img{width:min(42%,135px);height:120px}.pro-card .news-highlight strong{color:#fff}</style>
 </head>
 <body>
 <div id="app">
@@ -315,7 +315,7 @@
     <div class="list" style="flex:0 0 auto;">
       <div style="padding:10px 16px;font-weight:700;font-size:18px;" id="matchdetail-date"></div>
       <table style="width:100%;border-collapse:collapse;" id="matchdetail-table"></table>
-      <div id="matchdetail-mvp" style="padding:10px 16px;display:none;"></div>
+      <div id="matchdetail-mvp" style="padding:10px 16px;display:none;"></div><button type="button" class="pro-action" id="btn-matchdetail-news" style="margin:10px 16px;width:calc(100% - 32px)">Тоглолтын мэдээ & постер</button>
     </div>
     <div style="flex:1;"></div>
     <div class="bigbtn" style="background:var(--green);" id="btn-matchdetail-stats">Match Stats</div>
@@ -718,7 +718,7 @@
   <div id="mvp-banner" style="padding:10px 14px;text-align:center;display:none;"></div>
   <div class="stat-table-wrap">
     <table class="stats" id="stats-table"></table>
-    <div id="training-focus-wrap" style="padding:14px;display:none;"></div>
+    <div id="training-focus-wrap" style="padding:14px;display:none;"></div><button class="pro-action" type="button" id="btn-post-match-news" style="width:calc(100% - 28px);margin:12px 14px;">Автомат мэдээ & постер нээх</button>
   </div>
   <div class="bigbtn" style="background:var(--orange);" id="btn-pick-mvp">🏆 Шигшээ тоглогч (MVP) сонгох</div>
 </div>
@@ -4517,6 +4517,7 @@ onTap(document.getElementById('nav-livematchstats'), function(){ closeLiveMenu()
 var statModal = document.getElementById('stat-modal');
 var statTeamSel = 'home';
 function openStatsModal(){
+  document.getElementById('btn-post-match-news').style.display=match&&match.completed?'block':'none';
   statTeamSel = 'home';
   buildStatTabs();
   renderStatsTable();
@@ -4525,6 +4526,7 @@ function openStatsModal(){
   renderTrainingFocus();
   statModal.classList.add('show');
 }
+document.getElementById('btn-post-match-news').addEventListener('click',function(){if(match&&match.completed){studioMatchId=match.id;statModal.classList.remove('show');openStudio('news');}});
 /* ---------- POST-MATCH TRAINING FOCUS SUGGESTER ---------- */
 function aggregateTeamStats(statsObj){
   var tot = {kills:0,atkE:0,totAtk:0,aces:0,srvE:0,digs:0,blk:0,asst:0,asstE:0};
@@ -4822,6 +4824,7 @@ function renderSavedList(){
 var currentDetailMatch = null;
 function openMatchDetail(m){
   currentDetailMatch = m;
+  document.getElementById('btn-matchdetail-news').style.display=m.completed?'block':'none';
   var d = new Date(m.date);
   var dateStr = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   var timeStr = d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
@@ -4971,6 +4974,7 @@ async function renderScorerPoster(m,r,tied,heading){
   });
   c.toBlob(function(blob){if(blob) downloadBlob(blob,'top-scorer-'+m.id+'.png');else toast('Постер үүсгэж чадсангүй');},'image/png');
 }
+document.getElementById('btn-matchdetail-news').addEventListener('click',function(){if(currentDetailMatch&&currentDetailMatch.completed){studioMatchId=currentDetailMatch.id;openStudio('news');}});
 onTap(document.getElementById('btn-matchdetail-poster'),function(){
   var m=currentDetailMatch;if(!m)return;
   var top=getTopScorers(m);
@@ -5294,11 +5298,68 @@ function publicText(v,n){return String(v==null?'':v).slice(0,n||160);}
 function publicResult(m){
   return {home:publicText(m.homeTeamName),away:publicText(m.awayTeamName),homeSets:Number(m.homeSets)||0,awaySets:Number(m.awaySets)||0,date:publicText(m.date,32),sets:(m.sets||[]).map(function(x){return [Number(x.home)||0,Number(x.away)||0];})};
 }
-function newsFromMatch(m){
-  var x=publicResult(m),won=x.homeSets>x.awaySets?x.home:x.awaySets>x.homeSets?x.away:null;
-  return {date:x.date,title:won?won+' ялалт байгууллаа':x.home+' – '+x.away+' тоглолтын дүн',body:x.home+' '+x.homeSets+' : '+x.awaySets+' '+x.away+(x.sets.length?' · Сет: '+x.sets.map(function(z){return z.join(':');}).join(', '):'')};
+
+function newsSeed(m){var s=String(m.id||m.date||m.homeTeamName||'');var hash=2166136261;for(var i=0;i<s.length;i++)hash=Math.imul(hash^s.charCodeAt(i),16777619);return hash>>>0;}
+function newsPick(arr,seed){return arr[seed%arr.length];}
+function matchStory(m){
+  var x=publicResult(m),seed=newsSeed(m),home=x.homeSets>x.awaySets,winner=home?x.home:x.away,loser=home?x.away:x.home,win=Math.max(x.homeSets,x.awaySets),lose=Math.min(x.homeSets,x.awaySets),score=win+':'+lose,need=setsNeeded(m.rules),setLine=x.sets.map(function(z,i){return 'S'+(i+1)+' '+z.join(':');}).join(' · '),behind=0,wh=0,lh=0,close=0;
+  x.sets.forEach(function(z){if(z[0]===z[1])return;var w=home?z[0]>z[1]:z[1]>z[0];if(w)wh++;else lh++;behind=Math.max(behind,lh-wh);if(Math.abs(z[0]-z[1])<=2)close++;});
+  var kind='result',titles,lead;
+  if(win===lose){titles=[x.home+' – '+x.away+' тоглолтын дүн'];lead='Бүртгэгдсэн сетийн дүн: '+x.homeSets+':'+x.awaySets+'.';}
+  else if(behind>=2){kind='comeback';titles=[winner+' эргэн ирж ялалт байгууллаа',winner+' '+behind+' сетийн хоцрогдлыг нөхөж хожлоо',winner+' хожигдож явсан тоглолтоо эргүүллээ'];lead=winner+' тоглолтын явцад '+behind+' сетээр хоцорч байсан ч '+loser+' багийг '+score+'-ээр яллаа.';}
+  else if(need>1&&win===need&&lose===need-1){kind='decider';titles=[winner+' шийдвэрлэх сетэд ялалт байгууллаа',winner+' '+score+' харьцаагаар тоглолтыг өндөрлүүллээ',winner+' сүүлийн сетэд өрсөлдөгчөө давлаа'];lead=winner+' болон '+loser+' баг тэнцүү сеттэй шийдвэрлэх сетэд хүрч, '+winner+' эцэст нь '+score+'-ээр хожив.';}
+  else if(lose===0&&win>1){kind='sweep';titles=[winner+' сет алдалгүй яллаа',winner+' '+score+'-ийн цэвэр ялалт авлаа',winner+' бүх сетэд хожлоо'];lead=winner+' баг '+loser+'-тай хийсэн тоглолтын '+win+' сет бүрийг өөрийн болгож, '+score+'-ээр ялалт авлаа.';}
+  else{titles=[winner+' '+score+'-ээр ялалт авав',winner+' хожлын эзэн боллоо',winner+' тоглолтыг ялалтаар өндөрлүүллээ',loser+'-тай хийсэн тоглолтод '+winner+' яллаа'];lead=newsPick([winner+' баг '+loser+'-г '+score+' харьцаагаар хожлоо.',loser+' болон '+winner+' багийн тоглолт '+winner+' багийн '+score+'-ийн ялалтаар өндөрлөв.',winner+' нийт '+win+' сет хожиж, '+lose+' сет алдсан дүнтэйгээр '+loser+' багийг яллаа.'],seed>>>8);}
+  var detail=setLine?'\nСет бүрийн дүн: '+setLine+'.':'';
+  if(close>0&&x.sets.length>1)detail+='\n'+close+' сет хоёр ба түүнээс бага онооны зөрүүтэй өндөрлөв.';
+  var variant=(seed%3),palette=['ocean','ember','violet','forest','slate'][seed%5];
+  return {date:x.date,title:newsPick(titles,seed),body:lead+detail,kind:kind,theme:palette,layout:variant,home:x.home,away:x.away,homeSets:x.homeSets,awaySets:x.awaySets,sets:x.sets};
 }
+function newsState(){var d=studioData();if(!d.newsMedia)d.newsMedia={};return d.newsMedia;}
+function newsValidPhoto(v){return typeof v==='string'&&v.length<=100000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);}
+function newsSignature(m){return JSON.stringify([m.homeSets,m.awaySets,m.sets||[],m.mvpPlayerId||'',m.statsHome||{},m.statsAway||{}]);}
+function newsPublicItem(m,allowPhoto){
+  var n=matchStory(m),a=newsState()[m.id];
+  if(allowPhoto!==false&&a&&a.consent===true&&a.signature===newsSignature(m)&&newsValidPhoto(a.photo)){
+    n.highlight={photo:a.photo,name:publicText(a.name,100),team:publicText(a.team,100),points:Math.max(0,Number(a.points)||0),role:publicText(a.role,50)};
+  }return n;
+}
+function newsFromMatch(m){return matchStory(m);}
+function newsCandidates(m){
+  var top=getTopScorers(m).filter(function(r){return r.player&&r.player.id;}).map(function(r){return Object.assign({role:'Шилдэг онооч'},r);});
+  if(m.mvpPlayerId){var side=m.mvpSide==='away'?'away':'home',t=historicalTeam(m,side),p=t.players.find(function(p){return p.id===m.mvpPlayerId;});if(p){var st=(m[side==='home'?'statsHome':'statsAway']||{})[p.id]||{};var existing=top.find(function(r){return r.player.id===p.id;});if(existing)existing.role='MVP · Шилдэг онооч';else top.unshift({player:p,team:m[side+'TeamName'],points:points(st),kills:statsNum(st,'kills'),aces:statsNum(st,'aces'),blocks:statsNum(st,'blk'),role:'MVP'});}}
+  return top;
+}
+function newsImg(src){return new Promise(function(resolve,reject){var img=new Image();img.onload=function(){resolve(img);};img.onerror=reject;img.src=src;});}
+async function newsPhoto(src){if(typeof src!=='string'||!/^data:image\/(jpeg|png|webp|gif);base64,/.test(src))throw Error('Зураг байхгүй');var img=await newsImg(src),c=document.createElement('canvas');var scale=Math.min(1,420/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));var ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);var p=c.toDataURL('image/jpeg',.82);if(p.length>100000)p=c.toDataURL('image/jpeg',.58);if(!newsValidPhoto(p))throw Error('Зураг хэт том');return p;}
+var newsPalettes={ocean:['#102f48','#076c80','#c2ff6c'],ember:['#3e1d24','#a54c32','#ffe0a4'],violet:['#251d49','#6650a6','#e7d2ff'],forest:['#143b31','#247960','#c6ffb7'],slate:['#17273c','#3b5e7d','#aaddff']};
+function newsGraphic(parent,n,highlight){
+  var g=se('div',undefined,'news-graphic news-'+n.theme+' news-layout-'+n.layout),color=newsPalettes[n.theme]||newsPalettes.ocean;g.style.setProperty('--news-a',color[0]);g.style.setProperty('--news-b',color[1]);g.style.setProperty('--news-accent',color[2]);g.appendChild(se('div','SCOREBOOK+ · FINAL','news-label'));var score=se('div',undefined,'news-score');score.append(se('span',n.home),se('strong',n.homeSets+' : '+n.awaySets),se('span',n.away));g.appendChild(score);var sets=se('div',undefined,'news-sets');(n.sets||[]).forEach(function(z,i){sets.appendChild(se('span','S'+(i+1)+' '+z.join(':')));});g.appendChild(sets);if(highlight){var h=se('div',undefined,'news-highlight');if(highlight.photo&&/^data:image\/(jpeg|png|webp|gif);base64,/.test(highlight.photo)){var img=se('img');img.src=highlight.photo;img.alt='Онцлох тоглогчийн зураг';h.appendChild(img);}var a=se('div');a.append(se('small',highlight.role),se('strong',highlight.name),se('div',highlight.points+' оноо · '+highlight.team));h.appendChild(a);g.appendChild(h);}parent.appendChild(g);return g;
+}
+async function downloadNewsPoster(m,n,h){
+  var c=document.createElement('canvas');c.width=1080;c.height=1350;var g=c.getContext('2d'),colors=newsPalettes[n.theme]||newsPalettes.ocean,grad=g.createLinearGradient(0,0,1080,1350);grad.addColorStop(0,colors[0]);grad.addColorStop(1,colors[1]);g.fillStyle=grad;g.fillRect(0,0,1080,1350);g.fillStyle=colors[2];g.fillRect(0,0,1080,20);
+  function t(v,x,y,size,color,max){g.font='700 '+size+'px Arial,sans-serif';g.fillStyle=color;g.fillText(String(v),x,y,max||960);}
+  t('SCOREBOOK+  /  MATCH REPORT',58,100,32,colors[2]);t(n.title,58,186,52,'#fff');t(n.home+'  '+n.homeSets+' : '+n.awaySets+'  '+n.away,58,270,51,'#fff');var y=320;(n.sets||[]).forEach(function(z,i){var x=58+(i%4)*245,yy=y+Math.floor(i/4)*80;g.fillStyle='#ffffff22';g.fillRect(x,yy,230,65);t('S'+(i+1)+'  '+z.join(':'),x+12,yy+43,31,'#fff',205);});
+  if(h){var photo=false;if(h.photo&&/^data:image\/(jpeg|png|webp|gif);base64,/.test(h.photo)){try{var img=await newsImg(h.photo),scale=Math.max(960/img.width,560/img.height);g.save();g.beginPath();g.rect(60,520,960,560);g.clip();g.drawImage(img,60+(960-img.width*scale)/2,520+(560-img.height*scale)/2,img.width*scale,img.height*scale);g.restore();photo=true;}catch(e){}}if(!photo){g.fillStyle='#ffffff15';g.fillRect(60,520,960,560);t(h.points+' ОНОО',115,835,106,colors[2]);}t(h.role,60,1151,31,colors[2]);t(h.name,60,1216,54,'#fff');t(h.team+' · '+h.points+' оноо',60,1270,34,'#fff');}
+  else{t(n.homeSets+' : '+n.awaySets,100,875,240,colors[2]);t('FINAL RESULT',100,982,55,'#fff');t('VOLLEYBALL',60,1260,32,colors[2]);}
+  c.toBlob(function(b){if(b)downloadBlob(b,'scorebook-news-'+m.id+'.png');},'image/png');
+}
+function studioNews(w){
+  var c=card(w,'Automatic News Center'),m=chooseMatch(c);if(!m)return;if(!m.completed){msg(c,'Тоглолт дуусмагц бодит дүнгээр мэдээ үүснэ.');return;}
+  var n=matchStory(m),candidates=newsCandidates(m),saved=newsState()[m.id],chosen=candidates[0],personal=null;
+  msg(c,m.approval==='pending'?'Мэдээ бэлэн · Admin үр дүн баталсны дараа нийтлэгдэнэ.':'Үр дүн баталгаатай · нийтэлсэн лигт автоматаар шинэчлэгдэнэ.');
+  if(candidates.length){var chosenId=selectStudio(c,'Онцлох тоглогч (хувийн харагдац)',candidates.map(function(r){return{id:r.player.id,label:posterName(r)+' · '+r.points+' оноо · '+r.role};}),studioNews.playerId||candidates[0].player.id,function(v){studioNews.playerId=v;renderStudio();});chosen=candidates.find(function(r){return r.player.id===chosenId;})||candidates[0];personal={name:posterName(chosen),team:chosen.team,points:chosen.points,role:chosen.role,photo:chosen.player.photo||null};}
+  newsGraphic(c,n,personal);msg(c,n.title);msg(c,n.body);var txt=se('textarea',undefined,'pro-input');txt.rows=7;txt.value=n.title+'\n\n'+n.body+(personal?'\n\n'+personal.role+': '+personal.name+' ('+personal.team+') · '+personal.points+' оноо':'')+'\n#Volleyball #ScorebookPlus';c.appendChild(txt);
+  act(c,'Мэдээний постер PNG татах',function(){return downloadNewsPoster(m,n,personal);});act(c,'Facebook тайлбар хуулах',async function(){await navigator.clipboard.writeText(txt.value);toast('Хуулагдсан');});
+  {var pub=card(w,'Нийтэд нийтлэх');msg(pub,'Нийтэлсэн лигт багийн дүн автоматаар гарна (сүүлийн 30 мэдээний зөвшөөрсөн зураг харагдана). Тоглогчийн нэр, зураг, статистик зөвхөн тухайн тоглолтод тусад нь зөвшөөрсөн үед гарна.');if(personal&&personal.photo){var checkbox=se('input');checkbox.type='checkbox';var label=se('label',' Зураг, нэр болон энэ тоглолтын оноог нийтлэх зөвшөөрөл авсан');label.prepend(checkbox);pub.appendChild(label);act(pub,'Зөвшөөрсөн зургийг мэдээнд оруулах',async function(){if(!suiteAdmin()||!checkbox.checked){toast('Зөвшөөрлийг баталгаажуулна уу');return;}var photo=await newsPhoto(personal.photo);newsState()[m.id]={consent:true,signature:newsSignature(m),photo:photo,name:personal.name,team:personal.team,points:personal.points,role:personal.role};saveDB();renderStudio();});}
+  if(saved){msg(pub,'Зөвшөөрсөн зураг: '+saved.name);act(pub,'Нийтийн мэдээнээс тоглогчийн зургийг арилгах',function(){if(!suiteAdmin())return;delete newsState()[m.id];saveDB();renderStudio();});}
+  if(m.approval==='pending')act(pub,'Үр дүн баталж мэдээг нийтлэх',function(){if(!suiteAdmin())return;m.approval='approved';m.approvedAt=new Date().toISOString();saveDB();queueBroadcast(m);renderStudio();});
+  if(m.leagueId){act(pub,'Public League нээх',function(){studioLeagueId=m.leagueId;openStudio('public');});}else{var fl=newsFriendlyLeague(),token=studioData().publishedLeagues[fl.id];msg(pub,'Нөхөрсөг тоглолтын мэдээний тусдаа нүүрийг нэг удаа нийтэлбэл, лиггүй баталгаажсан тоглолтын багийн дүн цаашид автоматаар нэмэгдэнэ.');if(!token){act(pub,'Нөхөрсөг тоглолтын мэдээ нийтлэхийг идэвхжүүлэх',async function(){if(!suiteAdmin())return;var t=crypto.randomUUID();await updatePublicLeague(fl,t,true);studioData().publishedLeagues[fl.id]=t;saveDB();renderStudio();});}else{act(pub,'Нийтийн мэдээ нээх',function(){window.open(new URL('league.html?league='+encodeURIComponent(token),location.href).href,'_blank','noopener');});act(pub,'Нөхөрсөг тоглолтын мэдээг нийтлэхээ зогсоох',async function(){if(!suiteAdmin())return;var r=await client().from('volleyball_public_leagues').delete().eq('token',token);if(r.error)throw r.error;delete studioData().publishedLeagues[fl.id];saveDB();renderStudio();});}}}
+}
+
+function newsFriendlyLeague(){return {id:'__friendly_news__',name:'Нөхөрсөг тоглолтын мэдээ',teamIds:[],friendlyNews:true};}
 function leaguePublicPayload(l){
+  if(l.friendlyNews){var standalone=DB.matches.filter(function(m){return m.completed&&m.approval!=='pending'&&!m.leagueId;}).sort(function(a,b){return new Date(b.date)-new Date(a.date);});return {standings:[],fixtures:[],results:standalone.map(publicResult),news:standalone.map(function(m,i){return newsPublicItem(m,i<30);})};}
   var matches=DB.matches.filter(function(m){return m.completed&&m.approval!=='pending'&&m.leagueId===l.id;}),standings=new Map();
   (l.teamIds||[]).forEach(function(id){standings.set(id,{team:publicText(teamNameById(id)),played:0,wins:0,points:0,sets:0});});
   matches.forEach(function(m){var a=standings.get(m.homeTeamId),b=standings.get(m.awayTeamId);if(!a||!b||m.homeSets===m.awaySets)return;var hs=Number(m.homeSets)||0,as=Number(m.awaySets)||0;a.played++;b.played++;a.sets+=hs-as;b.sets+=as-hs;var home=hs>as,p=vnlPoints(Math.max(hs,as),Math.min(hs,as));if(home){a.wins++;a.points+=p.win;b.points+=p.lose;}else{b.wins++;b.points+=p.win;a.points+=p.lose;}});
@@ -5306,7 +5367,7 @@ function leaguePublicPayload(l){
   var fixtures=fixtureList(l).map(function(f){return{round:publicText(f.round,80),home:publicText(teamNameById(f.home)),away:publicText(teamNameById(f.away)),date:publicText(cal[f.id]||'',32),status:f.match?(f.match.completed?(f.match.approval==='pending'?'Батлах хүлээгдэж байна':'Дууссан'):'Явагдаж байна'):'Хүлээгдэж байна'};});
   var rows=Array.from(standings.values()).sort(function(a,b){return b.points-a.points||b.wins-a.wins||b.sets-a.sets;});
   matches.sort(function(a,b){return new Date(b.date)-new Date(a.date);});
-  return {standings:rows,fixtures:fixtures,results:matches.map(publicResult),news:matches.map(newsFromMatch)};
+  return {standings:rows,fixtures:fixtures,results:matches.map(publicResult),news:matches.map(function(m,i){return newsPublicItem(m,i<30);})};
 }
 async function updatePublicLeague(l,token,create){
   if(!cloudUser||siteRole!=='admin')throw Error('Admin required');
@@ -5317,12 +5378,12 @@ async function updatePublicLeague(l,token,create){
 }
 async function queuePublishedLeagues(){
   publishedQueuePending=true;if(publishedQueueRunning||!cloudUser||siteRole!=='admin')return;
-  publishedQueueRunning=true;try{while(publishedQueuePending){publishedQueuePending=false;var ids=Object.assign({},studioData().publishedLeagues);for(var id of Object.keys(ids)){var l=DB.leagues.find(function(x){return x.id===id;});if(l){try{await updatePublicLeague(l,ids[id],false);}catch(e){cloudStatus('⚠️ Нийтийн лигийн шинэчлэлт амжилтгүй');}}}}}finally{publishedQueueRunning=false;}
+  publishedQueueRunning=true;try{while(publishedQueuePending){publishedQueuePending=false;var ids=Object.assign({},studioData().publishedLeagues);for(var id of Object.keys(ids)){var l=id==='__friendly_news__'?newsFriendlyLeague():DB.leagues.find(function(x){return x.id===id;});if(l){try{await updatePublicLeague(l,ids[id],false);}catch(e){cloudStatus('⚠️ Нийтийн лигийн шинэчлэлт амжилтгүй');}}}}}finally{publishedQueueRunning=false;}
 }
 function studioPublicLeague(w){
   var c=card(w,'Public League Center'),l=chooseLeagueStudio(c);if(!l)return;
   var data=leaguePublicPayload(l),token=studioData().publishedLeagues[l.id];
-  msg(c,'Нийтлэх мэдээлэл: лиг, багийн нэр, чансаа, хуваарь, үр дүн, багийн дүнгийн мэдээ. Тоглогчийн нэр, зураг, хувийн статистик, ID нийтлэхгүй.');
+  msg(c,'Нийтлэх мэдээлэл: лиг, багийн нэр, чансаа, хуваарь, үр дүн, багийн дүнгийн мэдээ. Тоглогчийн ID болон бүрэн хувийн статистик нийтлэхгүй. Онцлох тоглогчийн зураг, нэр, тухайн тоглолтын оноо зөвшөөрөл баталгаажуулсан мэдээнд л гарна (сүүлийн 30 мэдээний зураг).');
   tableStudio(c,['Баг','Тоглолт','Ялалт','Оноо'],data.standings.map(function(x){return[x.team,x.played,x.wins,x.points];}));
   if(!token){act(c,'Энэ лигийг нийтлэх',async function(){if(!cloudUser||siteRole!=='admin'){toast('Admin эрхтэй нэвтэрнэ үү');return;}var t=crypto.randomUUID();await updatePublicLeague(l,t,true);studioData().publishedLeagues[l.id]=t;saveDB();renderStudio();toast('Лиг нийтэлсэн');});}
   else{var link=new URL('league.html?league='+encodeURIComponent(token),location.href).href;var a=se('a',link);a.href=link;a.target='_blank';a.rel='noopener';a.style.cssText='display:block;overflow-wrap:anywhere;margin:12px 0';c.appendChild(a);msg(c,'Admin-ын хадгалалт амжилттай болох үед нийтэлсэн лиг шинэчлэгдэнэ.');act(c,'Нийтийн хуудас нээх',function(){window.open(link,'_blank','noopener');});act(c,'Одоо шинэчлэх',async function(){await updatePublicLeague(l,token,false);toast('Лиг шинэчлэгдсэн');});act(c,'Холбоос хуулах',async function(){await navigator.clipboard.writeText(link);toast('Хуулагдсан');});act(c,'Нийтлэхээ зогсоох',async function(){var result=await client().from('volleyball_public_leagues').delete().eq('token',token);if(result.error)throw result.error;delete studioData().publishedLeagues[l.id];saveDB();renderStudio();});}
@@ -5353,7 +5414,6 @@ function studioMomentum(w){
   keys.forEach(function(key){var arr=sets[key],cv=se('canvas');cv.width=680;cv.height=240;cv.style.cssText='width:100%;height:auto;background:#f5f8fc;border-radius:10px';c.appendChild(se('h4','Set '+key));c.appendChild(cv);var g=cv.getContext('2d'),height=Math.max(1,...arr.map(Math.abs)),x=function(i){return 38+i*612/Math.max(1,arr.length-1);},y=function(v){return 120-v*90/height;};g.strokeStyle='#b7c9d5';g.beginPath();g.moveTo(38,120);g.lineTo(650,120);g.stroke();g.fillStyle='#566b7f';g.font='14px sans-serif';g.fillText('+'+height,2,30);g.fillText('0',12,125);g.fillText('-'+height,2,215);g.strokeStyle='#185d84';g.lineWidth=3;g.beginPath();arr.forEach(function(v,i){if(i)g.lineTo(x(i),y(v));else g.moveTo(x(i),y(v));});g.stroke();var n=Number(key),target=(m.sets||[])[n-1],recorded=arr.length-1;msg(c,recorded+' rally бүртгэгдсэн'+(target&&recorded!==Number(target.home)+Number(target.away)?' · Зарим онооны log дутуу тул график бүрэн дүн биш.':''));});}
 function studioScouting(w){
   var c=card(w,'Scouting Report'),p=choosePlayers(c,false)[0];if(!p)return;yearPicker(c);var a=aggregate(p.id,filteredMatches());var lines=[displayName(p.p)+' · '+p.t.name+' · '+p.p.position,'Тоглолт: '+a.games,'Нийт оноо: '+a.points,'Оноо/тоглолт: '+(a.games?(a.points/a.games).toFixed(2):'Мэдээлэлгүй'),'Довтолгоо: '+a.kills+' Kill / '+a.totAtk+' оролдлого','Эйс: '+a.aces+' · Блок: '+a.blk+' · Dig: '+a.digs+' · Assist: '+a.asst,'Довтолгооны үр ашиг: '+(a.totAtk?((a.kills-a.atkE)/a.totAtk*100).toFixed(1)+'%':'Мэдээлэлгүй'),'Сервисийн алдаа: '+a.srvE,'MVP: '+a.mvp,'Улирал: '+studioYear];lines.forEach(function(line){msg(c,line);});msg(c,'Тайлан нь бүртгэгдсэн гүйцэтгэлд тулгуурласан; тоглолтын тоо бага бол дүгнэлт хязгаарлагдана.');act(c,'Scouting Report татах',function(){downloadBlob(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}),'scouting-'+p.id+'.txt');});}
-function studioNews(w){var c=card(w,'Volleyball News Center'),m=chooseMatch(c);if(!m)return;if(!m.completed){msg(c,'Дууссан тоглолтын мэдээг үүсгэнэ.');return;}var n=newsFromMatch(m);msg(c,n.title);msg(c,n.body);var top=getTopScorers(m);if(top.length)msg(c,'Шилдэг онооч (хувийн урьдчилсан харагдац): '+top.map(function(t){return posterName(t);}).join(', ')+' · '+top[0].points+' оноо');var text=se('textarea',undefined,'pro-input');text.rows=5;text.value=n.title+'\n'+n.body+'\n#Volleyball';c.appendChild(text);act(c,'Facebook мэдээ хуулна',async function(){await navigator.clipboard.writeText(text.value);toast('Хуулагдсан');});act(c,'Лигийн нийтлэл шинэчлэх',function(){if(m.leagueId)studioLeagueId=m.leagueId;openStudio('public');});}
 function studioNotifications(w){
   var c=card(w,'Notification Center · дотоод мэдэгдэл'),state=studioData(),events=[];
   DB.matches.filter(function(m){return m.completed;}).forEach(function(m){events.push({id:'match:'+m.id,date:m.date,text:newsFromMatch(m).body});});
