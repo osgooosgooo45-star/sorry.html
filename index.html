@@ -616,6 +616,7 @@
     <div class="list" id="records-wrap"></div>
   </div>
 
+  <div class="screen" id="screen-admin"><div class="topbar"><button class="iconbtn" id="admin-back"><span class="backchevron">‹</span></button><div class="title">Admin Dashboard</div><div style="width:44px"></div></div><div class="list" id="admin-wrap" style="background:#f5f7fa;padding:14px"></div></div>
   <!-- ANALYTICS & MEDIA CENTER -->
   <div class="screen" id="screen-pro-tools"><div class="topbar"><button class="iconbtn" id="pro-back"><span class="backchevron">‹</span></button><div class="title">Volleyball Studio</div><div style="width:44px"></div></div><div class="list" id="pro-wrap" style="background:#f5f7fa;padding:14px;"></div></div>
   <!-- SEARCH -->
@@ -645,6 +646,8 @@
   <div class="menu-row" id="nav-h2h">Head-to-Head</div>
   <div class="menu-row" id="nav-pro">📊 Volleyball Studio</div>
   <div class="menu-row" id="nav-records">🏛️ All-Time Records</div>
+  <div class="menu-row" id="nav-admin" style="display:none">⚙️ Admin Dashboard</div>
+  <div id="account-role" style="padding:5px 20px;color:#46596c;font-size:13px">Төхөөрөмжийн горим</div>
   <div class="menu-row" id="nav-cloud">☁️ Онлайн бүртгэл / Sync</div>
   <div id="cloud-status" style="padding:8px 20px;font-size:13px;color:#46596c">Төхөөрөмжийн горим</div>
   <div class="menu-row" id="nav-backup">Бүх мэдээлэл экспортлох (JSON)</div>
@@ -731,20 +734,20 @@
 </div>
 
 
-<div id="cloud-dialog" role="dialog" aria-modal="true" aria-label="Онлайн бүртгэл" style="display:none;position:fixed;inset:0;z-index:450;background:#f2f4f7;overflow:auto;padding:24px 16px">
-<div style="max-width:440px;margin:auto;background:#fff;border-radius:18px;padding:22px;box-shadow:0 5px 30px #15203818">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="font-size:22px;margin:0">Онлайн бүртгэл</h2><button type="button" id="cloud-close" style="font-size:24px;border:0;background:none">×</button></div>
-<p style="font-size:14px;color:#526072">Төхөөрөмжийн өгөгдлөө тусад нь хадгална. Нэвтэрсний дараа өөрийн онлайн мэдээллээ нээнэ.</p>
-<div id="cloud-form">
+<div id="cloud-dialog" role="dialog" aria-modal="true" aria-label="Онлайн бүртгэл" style="display:none;position:fixed;inset:0;z-index:450;background:radial-gradient(ellipse at 0% 0%,#225d71 0%,#142b43 52%,#0c1e30 100%);overflow:auto;padding:30px 16px;min-height:100dvh">
+<div style="max-width:440px;margin:auto;padding:22px 0"><div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;color:white"><div style="display:grid;place-items:center;width:54px;height:54px;border:1px solid #8cd6ba;background:#214d59;border-radius:15px;font-size:30px">🏐</div><div><div style="font-size:24px;font-weight:900;letter-spacing:-.7px">Volleyball Studio</div><div style="color:#c2e8e0;font-size:13px">Тоглолт · Статистик · Удирдлага</div></div></div><div style="background:#fff;border-radius:20px;padding:24px;box-shadow:0 12px 40px #09172866">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="auth-heading" style="font-size:24px;margin:0;letter-spacing:-.5px">Тавтай морилно уу</h2><button type="button" id="cloud-close" aria-label="Хаах" style="font-size:24px;border:0;background:none;display:none">×</button></div>
+<p style="font-size:14px;color:#526072">Өөрийн бүртгэлээр нэвтэрч, баг болон тоглолтын мэдээллээ удирдана уу.</p>
+<div id="cloud-form"><div style="display:flex;gap:8px;margin:20px 0 16px"><button id="auth-tab-login" type="button" class="pro-chip active" style="flex:1">Нэвтрэх</button><button id="auth-tab-register" type="button" class="pro-chip" style="flex:1">Бүртгүүлэх</button></div>
 <label for="cloud-email" style="font-size:14px;font-weight:600">Имэйл</label>
 <input id="cloud-email" type="email" autocomplete="email" style="box-sizing:border-box;width:100%;padding:12px;margin:6px 0 16px;border:1px solid #b8c1cc;border-radius:8px;font-size:16px;user-select:text">
 <label for="cloud-password" style="font-size:14px;font-weight:600">Нууц үг</label>
 <input id="cloud-password" type="password" autocomplete="current-password" minlength="8" style="box-sizing:border-box;width:100%;padding:12px;margin:6px 0 16px;border:1px solid #b8c1cc;border-radius:8px;font-size:16px;user-select:text">
-<button class="bigbtn" type="button" id="cloud-login" style="width:100%;margin:8px 0;border:0">Нэвтрэх</button>
-<button class="bigbtn" type="button" id="cloud-register" style="width:100%;margin:8px 0;border:0;background:#223750">Бүртгүүлэх</button>
+<button class="bigbtn" type="button" id="cloud-login" style="width:100%;margin:8px 0;border:0;background:#185d6c">Нэвтрэх →</button>
+<button class="bigbtn" type="button" id="cloud-register" style="width:100%;margin:8px 0;border:0;background:#185d6c;display:none">Бүртгэл үүсгэх →</button><p style="font-size:12px;color:#536779;line-height:1.5">Admin эрхтэй бүртгэл ч мөн энэ хэсгээр нэвтэрнэ. Эрхийг баталгаажсан бүртгэлээр автоматаар шалгана.</p>
 </div>
 <div id="cloud-account" style="display:none">
-<p id="cloud-account-email" style="overflow-wrap:anywhere;color:#526072"></p>
+<div id="cloud-account-role" style="font-size:13px;font-weight:700;color:#185d6c"></div><p id="cloud-account-email" style="overflow-wrap:anywhere;color:#526072"></p>
 <button class="bigbtn" type="button" id="cloud-open" style="width:100%;margin:8px 0;border:0">Онлайн өгөгдлөө нээх</button>
 <div id="cloud-new" style="display:none">
 <p style="font-size:14px">Энэ бүртгэлд онлайн өгөгдөл алга. Одоогийн мэдээллээ хуулбал тоглогчдын нэр, зураг болон статистик онлайн санд хадгалагдана. Зөвшөөрөлтэй мэдээллийг л хуулна уу.</p>
@@ -753,10 +756,10 @@
 </div>
 <button class="bigbtn" type="button" id="cloud-retry" style="width:100%;margin:8px 0;border:0;background:#14744f;display:none">Дахин синк хийх</button>
 <button class="bigbtn" type="button" id="cloud-conflict-backup" style="width:100%;margin:8px 0;border:0;background:#a35512;display:none">Синк хийгдээгүй JSON татах</button>
-<button class="bigbtn" type="button" id="cloud-logout" style="width:100%;margin:8px 0;border:0;background:#526072">Гарах / төхөөрөмжийн горим</button>
+<button class="bigbtn" type="button" id="cloud-logout" style="width:100%;margin:8px 0;border:0;background:#526072">Бүртгэлээс гарах</button>
 </div>
 <p id="cloud-message" role="status" style="font-size:14px;white-space:pre-wrap;color:#364860"></p>
-</div></div>
+<button type="button" id="auth-offline" style="display:block;width:100%;margin-top:15px;padding:12px;border:1px solid #b8cbd5;border-radius:10px;background:#fff;color:#285468;font-weight:700;font-size:14px">Интернэтгүй ашиглах</button><p style="font-size:12px;color:#617587;text-align:center;margin:12px 0 0">Төхөөрөмжид хадгалсан өмнөх мэдээллийг устгахгүй.</p></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.js"></script>
 <script>
@@ -4911,13 +4914,13 @@ onTap(document.getElementById('btn-matchdetail-poster'),function(){
 var CLOUD_URL="https://cellqyzxuwmvvbmfmlog.supabase.co", CLOUD_KEY="sb_publishable_fT01VL4e1Ks1g6F7rWZQBg_gSdkE1QV";
 var cloudClient=null, cloudUser=null, cloudRevision=0, cloudTimer=null, cloudRunning=false, cloudBlocked=false, cloudBusy=false;
 var localKey='scorebookplus_db_v1', cloudConflictBackup=null;
-var cloudMarker='scorebookplus-active-cloud-user';
+var cloudMarker='scorebookplus-active-cloud-user',siteRole='member',authRegisterMode=false;
 function cloudEl(id){return document.getElementById(id);}
 function cloudMessage(t){cloudEl('cloud-message').textContent=t;}
 function cloudStatus(t){cloudEl('cloud-status').textContent=t;}
 function setCloudBusy(value){
   cloudBusy=value;
-  ['cloud-close','cloud-login','cloud-register','cloud-open','cloud-copy','cloud-empty','cloud-logout','cloud-retry'].forEach(function(id){cloudEl(id).disabled=value;});
+  ['cloud-close','cloud-login','cloud-register','cloud-open','cloud-copy','cloud-empty','cloud-logout','cloud-retry','auth-tab-login','auth-tab-register','auth-offline'].forEach(function(id){cloudEl(id).disabled=value;});
 }
 function client(){
   if(!cloudClient && window.supabase){
@@ -4940,7 +4943,17 @@ async function cloudAccount(){
   if(result.error || !result.data.user) return null;
   return result.data.user;
 }
+function setAuthMode(register){authRegisterMode=register;cloudEl('auth-tab-login').classList.toggle('active',!register);cloudEl('auth-tab-register').classList.toggle('active',register);cloudEl('cloud-login').style.display=register?'none':'block';cloudEl('cloud-register').style.display=register?'block':'none';cloudEl('cloud-password').autocomplete=register?'new-password':'current-password';cloudEl('auth-heading').textContent=register?'Шинэ бүртгэл':'Тавтай морилно уу';cloudMessage('');}
+async function loadSiteRole(user){
+  var role='member';try{var result=await client().rpc('volleyball_my_role');if(!result.error && ['admin','coach','scorer','viewer'].includes(result.data))role=result.data;}catch(e){}
+  if(cloudUser && cloudUser.id===user.id){siteRole=role;cloudEl('nav-admin').style.display=role==='admin'?'block':'none';cloudEl('account-role').textContent=role==='admin'?'ADMIN · '+(user.email||''):'Бүртгэлтэй хэрэглэгч · '+role;}
+  cloudEl('cloud-account-role').textContent=role==='admin'?'ADMIN эрхтэй':'Бүртгэлтэй хэрэглэгч';return role;
+}
 function renderCloudAccount(user){
+  cloudEl('auth-heading').textContent=user?'Таны бүртгэл':(authRegisterMode?'Шинэ бүртгэл':'Тавтай морилно уу');
+  cloudEl('cloud-close').style.display=cloudUser?'block':'none';
+  cloudEl('auth-offline').style.display=cloudUser?'none':'block';
+  cloudEl('cloud-account-role').textContent='';
   cloudEl('cloud-form').style.display=user?'none':'block';
   cloudEl('cloud-account').style.display=user?'block':'none';
   cloudEl('cloud-account-email').textContent=user?(user.email||'Нэвтэрсэн'):'';
@@ -4950,7 +4963,7 @@ function renderCloudAccount(user){
 }
 async function openCloudDialog(){
   closeSidebar();cloudEl('cloud-dialog').style.display='block';cloudMessage('Уншиж байна…');setCloudBusy(true);
-  try{renderCloudAccount(await cloudAccount());cloudMessage('');}
+  try{var timer;var user=navigator.onLine?await Promise.race([cloudAccount(),new Promise(function(resolve){timer=setTimeout(function(){resolve(null);},6000);})]).finally(function(){clearTimeout(timer);}):null;renderCloudAccount(user);cloudMessage('');if(user)loadSiteRole(user);}
   catch(e){renderCloudAccount(null);cloudMessage('Онлайн үйлчилгээ холбогдсонгүй. Төхөөрөмжийн горим хэвийн ажиллана.');}
   finally{setCloudBusy(false);}
 }
@@ -4958,15 +4971,15 @@ async function cloudAuth(register){
   if(cloudBusy)return;
   var email=cloudEl('cloud-email').value.trim(),password=cloudEl('cloud-password').value;
   if(!email || password.length<8){cloudMessage('Имэйл болон 8-аас дээш тэмдэгттэй нууц үг оруулна уу.');return;}
-  setCloudBusy(true);cloudMessage('Түр хүлээнэ үү…');
+  setCloudBusy(true);cloudMessage('Түр хүлээнэ үү…');var success=false;
   try{
     var result=register?await client().auth.signUp({email:email,password:password,options:{emailRedirectTo:location.origin+location.pathname}}):await client().auth.signInWithPassword({email:email,password:password});
     cloudEl('cloud-password').value='';
     if(result.error)throw result.error;
     if(!result.data.session){cloudMessage('Имэйл дээрх баталгаажуулах холбоосоор баталгаажуулаад энд буцаж нэвтэрнэ үү.');return;}
-    renderCloudAccount(result.data.user);cloudMessage('Нэвтэрсэн. Онлайн өгөгдлөө нээнэ үү.');
+    renderCloudAccount(result.data.user);cloudMessage('Нэвтэрсэн. Онлайн өгөгдлөө нээж байна…');loadSiteRole(result.data.user);success=true;
   }catch(e){cloudMessage('Бүртгэл эсвэл нэвтрэлт амжилтгүй. Имэйл, нууц үг, баталгаажуулалт болон сүлжээг шалгана уу.');}
-  finally{setCloudBusy(false);}
+  finally{setCloudBusy(false);if(success)openWorkspace();}
 }
 async function fetchWorkspace(user){
   var result=await client().from('volleyball_workspaces').select('payload,revision').eq('user_id',user.id).maybeSingle();
@@ -4991,7 +5004,7 @@ function activateCloud(user,row,cached){
     cloudEl('cloud-conflict-backup').style.display='block';
     throw new Error('Өөр төхөөрөмжөөс мэдээлэл өөрчлөгджээ. Синк хийгдээгүй JSON татах товчоор нөөцөө авна уу. Автоматаар дарж бичээгүй.');
   }
-  cloudUser=user; cloudRevision=serverRevision;cloudBlocked=false;
+  cloudUser=user; cloudRevision=serverRevision;cloudBlocked=false;siteRole='member';cloudEl('nav-admin').style.display='none';loadSiteRole(user);
   cloudConflictBackup=null;cloudEl('cloud-conflict-backup').style.display='none';
   try{localStorage.setItem(cloudMarker,user.id);}catch(e){}
   DB_KEY=localKey+':'+user.id;
@@ -5072,7 +5085,11 @@ async function finishCloudLogout(){
   catch(e){cloudEl('cloud-dialog').style.display='block';cloudMessage('Гарахад алдаа гарлаа. Интернэтээ шалгана уу.');setCloudBusy(false);}
 }
 cloudEl('nav-cloud').addEventListener('click',openCloudDialog);
-cloudEl('cloud-close').addEventListener('click',function(){cloudEl('cloud-dialog').style.display='none';});
+cloudEl('cloud-close').addEventListener('click',function(){if(cloudUser)cloudEl('cloud-dialog').style.display='none';});
+cloudEl('auth-tab-login').addEventListener('click',function(){setAuthMode(false);});
+cloudEl('auth-tab-register').addEventListener('click',function(){setAuthMode(true);});
+cloudEl('auth-offline').addEventListener('click',function(){if(!cloudUser){cloudEl('cloud-dialog').style.display='none';cloudEl('account-role').textContent='Төхөөрөмжийн горим · Admin биш';}});
+cloudEl('cloud-password').addEventListener('keydown',function(e){if(e.key==='Enter')cloudAuth(authRegisterMode);});
 cloudEl('cloud-login').addEventListener('click',function(){cloudAuth(false);});
 cloudEl('cloud-register').addEventListener('click',function(){cloudAuth(true);});
 cloudEl('cloud-open').addEventListener('click',openWorkspace);
@@ -5151,6 +5168,28 @@ onTap(document.getElementById('nav-referee'),function(){closeLiveMenu();var scre
 onTap(document.getElementById('nav-zone-toggle'),function(){closeLiveMenu();studioZoneMode=!studioZoneMode;toast(studioZoneMode?'Довтолгооны бүс бүртгэнэ':'Бүсийн бүртгэл унтраасан');});
 onTap(document.getElementById('nav-broadcast'),function(){closeLiveMenu();if(match){studioMatchId=match.id;saveMatchToDB();}openStudio('broadcast');});
 
+/* ---------- ADMIN ACCOUNT DASHBOARD ---------- */
+async function openAdminDashboard(){
+  closeSidebar();
+  if(!cloudUser){toast('Admin эрхтэй бүртгэлээр нэвтэрнэ үү.');openCloudDialog();return;}
+  var role=await loadSiteRole(cloudUser);
+  if(role!=='admin'){toast('Admin эрх олгогдоогүй байна.');return;}
+  var wrap=cloudEl('admin-wrap');wrap.replaceChildren();
+  var c=card(wrap,'Admin · өөрийн онлайн сан');
+  msg(c,cloudUser.email||'Баталгаажсан бүртгэл');
+  kpis(c,[['Баг',DB.teams.length],['Тоглогч',DB.teams.reduce(function(n,t){return n+t.players.length;},0)],['Тоглолт',DB.matches.length],['Лиг',(DB.leagues||[]).length]]);
+  var actions=card(wrap,'Удирдлага');
+  act(actions,'Баг, тоглогч удирдах',function(){renderTeamsList();showScreen('screen-teams');});
+  act(actions,'Шилжилт удирдах',function(){openStudio('transfers');});
+  act(actions,'Тоглолт удирдах',function(){renderSavedList();showScreen('screen-saved');});
+  act(actions,'Лиг, тэмцээн удирдах',function(){renderLeaguesList();showScreen('screen-leagues');});
+  act(actions,'Бүх өгөгдлийг JSON файлаар нөөцлөх',exportAllData);
+  act(actions,'Онлайн хадгалалт ба бүртгэл',openCloudDialog);
+  msg(actions,'Энэ Dashboard нь зөвхөн өөрийн онлайн өгөгдлийг удирдана. Бусад бүртгэлийн хувийн статистик, нууц үг болон зурагт хандах эрхгүй.');
+  showScreen('screen-admin');
+}
+cloudEl('nav-admin').addEventListener('click',openAdminDashboard);
+cloudEl('admin-back').addEventListener('click',function(){renderTeamsList();showScreen('screen-teams');});
 /* ---------- INIT ---------- */
 async function restoreCloudOnStart(){
   var marker=null;try{marker=localStorage.getItem(cloudMarker);}catch(e){}
@@ -5179,6 +5218,7 @@ loadDB().then(async function(db){
   renderTeamsList();
   saveDB();
   await restoreCloudOnStart();
+  if(!cloudUser&&!cloudConflictBackup)openCloudDialog();
   document.getElementById('storage-loading').remove();
 }).catch(function(){
   document.getElementById('storage-loading').textContent='Өмнөх мэдээллийг уншиж чадсангүй. Өгөгдлийг дарж бичихээс сэргийлж аппыг зогсоолоо. Хуудсыг дахин ачаална уу.';
