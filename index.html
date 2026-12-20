@@ -78,6 +78,7 @@
   #sidebar-overlay.show{display:block;}
   #sidebar{position:fixed;top:0;left:0;bottom:0;width:72%;max-width:320px;background:var(--bg);transform:translateX(-100%);transition:transform .25s ease;z-index:51;display:flex;flex-direction:column;}
   #sidebar.open{transform:translateX(0);}
+  #sidebar{overflow-y:auto;} #sidebar>*{flex-shrink:0;}
   #sidebar .sbhead{height:64px;background:var(--blue);display:flex;align-items:center;padding:0 14px;gap:12px;}
   #sidebar .sbhead .logo{width:38px;height:38px;border-radius:9px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;}
   #sidebar .sbhead .title{color:#fff;font-size:21px;font-weight:800;}
@@ -228,6 +229,8 @@
 </head>
 <body>
 <div id="app">
+<div id="storage-loading" role="status" style="position:fixed;inset:0;z-index:500;background:#fff;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center">Өгөгдөл уншиж байна…</div>
+<div id="storage-warning" role="alert" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:210;background:#802020;color:white;padding:8px;text-align:center;font-size:13px">Хадгалалт амжилтгүй! Аппаас гарахаас өмнө JSON нөөцөө татна уу. <button id="warning-backup">JSON татах</button></div>
 
   <!-- TEAMS / HOME SCREEN -->
   <div class="screen active" id="screen-teams">
@@ -287,6 +290,7 @@
       <div class="bigbtn" style="flex:1;margin:0;" id="btn-matchdetail-export">Export Stats</div>
       <div class="bigbtn" style="flex:1;margin:0;" id="btn-matchdetail-edit">Edit Match</div>
     </div>
+    <div class="bigbtn" style="background:#17334b;" id="btn-matchdetail-poster">Шилдэг оноочийн постер (PNG)</div>
     <div class="bigbtn" style="background:var(--red);margin:0 16px 20px;" id="btn-matchdetail-delete">Тоглолт устгах</div>
   </div>
 
@@ -636,6 +640,8 @@
   <div class="menu-row" id="nav-leagues">League</div>
   <div class="menu-row" id="nav-h2h">Head-to-Head</div>
   <div class="menu-row" id="nav-records">🏛️ All-Time Records</div>
+  <div class="menu-row" id="nav-backup">Бүх мэдээлэл экспортлох (JSON)</div>
+  <div id="save-state" role="status" style="padding:10px 20px;font-size:13px;color:#555">Уншиж байна…</div>
   <div class="menu-spacer"></div>
   <div class="menu-row" id="nav-external">External Scoreboard</div>
   <div class="menu-row" id="nav-moreapps">More Apps</div>
@@ -799,28 +805,68 @@ var TEAM_COLORS = ['#3478F6','#FF3B30','#FF9F0A','#FFD60A','#34C759','#5AC8FA','
 
 function uid(){ return Math.random().toString(36).slice(2,10); }
 
-/* NOTE: browser storage (localStorage) is blocked inside Claude's sandboxed
-   artifact preview, so we feature-detect it. When this file is hosted
-   normally (e.g. GitHub Pages, or opened as a local file / on any real
-   website), localStorage works fine and data persists offline between
-   sessions. Inside the sandboxed preview we transparently fall back to an
-   in-memory store for that session only. */
-var storageAvailable = (function(){
+/* Keep the original localStorage key; IndexedDB is a second durable copy.
+   Never silently replace a saved database or report memory-only saves as durable. */
+var diskDB = null, saveSequence = 0;
+function saveStatus(message, failed){
+  document.getElementById('save-state').textContent = message;
+  document.getElementById('storage-warning').style.display = failed ? 'block' : 'none';
+}
+function openDisk(){
+  return new Promise(function(resolve){
+    if(!window.indexedDB){ resolve(null); return; }
+    var resolved = false;
+    function finish(value){ if(resolved){ if(value) value.close(); return; } resolved=true; clearTimeout(timer); resolve(value); }
+    var timer = setTimeout(function(){ finish(null); }, 5000);
+    try{
+      var req = indexedDB.open('scorebookplus-persistent', 1);
+      req.onupgradeneeded = function(){ req.result.createObjectStore('snapshots'); };
+      req.onsuccess = function(){ finish(req.result); };
+      req.onerror = req.onblocked = function(){ finish(null); };
+    }catch(e){ finish(null); }
+  });
+}
+function readDisk(){
+  return new Promise(function(resolve){
+    if(!diskDB){ resolve(null); return; }
+    try{
+      var tx = diskDB.transaction('snapshots', 'readonly');
+      var req = tx.objectStore('snapshots').get(DB_KEY);
+      req.onsuccess = function(){ resolve(req.result || null); };
+      req.onerror = tx.onabort = function(){ resolve(null); };
+    }catch(e){ resolve(null); }
+  });
+}
+function parseSnapshot(raw){
+  if(!raw) return null;
   try{
-    var testKey = '__sb_storage_test__';
-    localStorage.setItem(testKey, '1');
-    localStorage.removeItem(testKey);
-    return true;
-  }catch(e){
-    return false;
-  }
-})();
-var memoryDB = null;
+    var value = JSON.parse(raw);
+    if(!value || !Array.isArray(value.teams) || !Array.isArray(value.matches)) return null;
+    return value;
+  }catch(e){ return null; }
+}
 function persistRaw(dbObj){
-  if(storageAvailable){
-    try{ localStorage.setItem(DB_KEY, JSON.stringify(dbObj)); return; }catch(e){ /* quota or other error, fall back below */ }
+  var seq=++saveSequence;
+  dbObj._savedAt = Math.max(Date.now(), (Number(dbObj._savedAt)||0)+1);
+  var raw;
+  try{ raw=JSON.stringify(dbObj); }catch(e){ saveStatus('Хадгалалт амжилтгүй',true); return; }
+  var localOK=false;
+  try{ localStorage.setItem(DB_KEY,raw); localOK=true; }catch(e){}
+  function report(diskOK){
+    if(seq!==saveSequence) return;
+    if(diskOK) saveStatus('Хадгалагдсан · IndexedDB'+(localOK?' + localStorage':''),false);
+    else if(localOK) saveStatus('Хадгалагдсан · localStorage',false);
+    else saveStatus('Хадгалалт амжилтгүй · JSON нөөц татна уу',true);
   }
-  memoryDB = dbObj;
+  if(!diskDB){ report(false); return; }
+  if(!localOK) saveStatus('Өгөгдөл хадгалж байна…',false);
+  else saveStatus('Хадгалагдсан · localStorage',false);
+  try{
+    var tx=diskDB.transaction('snapshots','readwrite');
+    tx.objectStore('snapshots').put(raw,DB_KEY);
+    tx.oncomplete=function(){report(true);};
+    tx.onabort=tx.onerror=function(){report(false);};
+  }catch(e){report(false);}
 }
 function migrateDB(db){
   if(!db.playerTotals) db.playerTotals = {};
@@ -840,24 +886,20 @@ function migrateDB(db){
   });
   (db.leagues||[]).forEach(function(l){ if(!l.fixtures) l.fixtures = []; });
 }
-function loadDB(){
-  if(storageAvailable){
-    try{
-      var raw = localStorage.getItem(DB_KEY);
-      if(raw){
-        var db = JSON.parse(raw);
-        migrateDB(db);
-        return db;
-      }
-    }catch(e){}
-  } else if(memoryDB){
-    return memoryDB;
-  }
-  return seedDB();
+async function loadDB(){
+  var localRaw=null;
+  try{ localRaw=localStorage.getItem(DB_KEY); }catch(e){}
+  diskDB=await openDisk();
+  if(diskDB) diskDB.onversionchange=function(){diskDB.close();diskDB=null;};
+  var diskRaw=await readDisk();
+  var local=parseSnapshot(localRaw), disk=parseSnapshot(diskRaw);
+  var db=disk && (!local || (Number(disk._savedAt)||0)>=(Number(local._savedAt)||0)) ? disk : local;
+  if(!db && (localRaw || diskRaw)) throw new Error('Existing database cannot be read safely.');
+  db=db||seedDB();
+  migrateDB(db);
+  return db;
 }
-function saveDB(){
-  try{ persistRaw(DB); }catch(e){}
-}
+function saveDB(){ persistRaw(DB); }
 function seedDB(){
   var teamSeed = [
     ["Ara Apex",14],["Cu",16],["Falcons",10],["Hobby Ace",16],
@@ -876,10 +918,8 @@ function seedDB(){
     return {id: uid(), name: t[0], players: players, color: TEAM_COLORS[ti % TEAM_COLORS.length], mmr:0, mmrWins:0, mmrLosses:0, logo:null};
   });
   var db = {teams: teams, matches: [], playerTotals: {}, leaderboardCutoff: 8, leagues: []};
-  persistRaw(db);
   return db;
 }
-DB = loadDB();
 
 /* ---------- GLOBAL LEADERBOARD TOTALS ---------- */
 function bumpTotal(playerId, keys){
@@ -2234,6 +2274,20 @@ function closeSidebar(){ sidebar.classList.remove('open'); sidebarDim.classList.
   onTap(document.getElementById(id), openSidebar);
 });
 onTap(sidebarDim, closeSidebar);
+function downloadBlob(blob, filename){
+  var url=URL.createObjectURL(blob);
+  var link=document.createElement('a');
+  link.href=url; link.download=filename;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); },30000);
+}
+function exportAllData(){
+  if(!DB) return;
+  var json=JSON.stringify(DB,null,2);
+  downloadBlob(new Blob([json],{type:'application/json'}),'volleyball-backup-'+new Date().toISOString().slice(0,10)+'.json');
+}
+onTap(document.getElementById('nav-backup'),function(){closeSidebar();exportAllData();});
+onTap(document.getElementById('warning-backup'),exportAllData);
 onTap(document.getElementById('nav-newmatch'), function(){ closeSidebar(); openNewMatch(); });
 onTap(document.getElementById('nav-manageteams'), function(){ closeSidebar(); renderTeamsList(); showScreen('screen-teams'); });
 onTap(document.getElementById('nav-savedmatches'), function(){ closeSidebar(); renderSavedList(); showScreen('screen-saved'); });
@@ -4691,15 +4745,72 @@ function openSavedMatchStats(m){
   openStatsModal();
 }
 
-/* ---------- INIT ---------- */
-renderTeamsList();
-setTimeout(function(){
-  if(storageAvailable){
-    toast('💾 Өгөгдөл офлайн, төхөөрөмж дээр хадгалагдана');
-  } else {
-    toast('⚠️ Урьдчилан харах горимд өгөгдөл зөвхөн session-д хадгалагдана');
+/* ---------- TOP SCORER POSTER ---------- */
+function getTopScorers(m){
+  var rows=[];
+  ['home','away'].forEach(function(side){
+    var team=DB.teams.find(function(t){return t.id===m[side+'TeamId'];});
+    var stats=m[side==='home'?'statsHome':'statsAway']||{};
+    Object.keys(stats).forEach(function(id){
+      var p=team && team.players.find(function(p){return p.id===id;});
+      if(!p) DB.teams.some(function(t){p=t.players.find(function(p){return p.id===id;});return !!p;});
+      var r=stats[id]||{};
+      var kills=Number(r.kills)||0, aces=Number(r.aces)||0, blocks=Number(r.blk)||0;
+      rows.push({player:p,team:m[side+'TeamName'],kills:kills,aces:aces,blocks:blocks,points:kills+aces+blocks});
+    });
+  });
+  var max=Math.max.apply(null,rows.map(function(r){return r.points;}).concat([0]));
+  return rows.filter(function(r){return r.points===max && max>0;});
+}
+function posterName(r){
+  return r.player ? ((r.player.firstName||'')+' '+(r.player.lastName||'')).trim() || '#'+r.player.number : 'Нэр бүртгэлгүй';
+}
+async function renderScorerPoster(m,r,tied){
+  var c=document.createElement('canvas'); c.width=1080;c.height=1350;
+  var g=c.getContext('2d');
+  g.fillStyle='#0b192b';g.fillRect(0,0,1080,1350);
+  g.fillStyle='#b9ff56';g.fillRect(0,0,1080,18);
+  function text(str,x,y,size,color,weight,max){g.font=(weight||'700')+' '+size+'px Arial,sans-serif';g.fillStyle=color;g.fillText(String(str),x,y,max||960);}
+  text(m.completed?'MATCH REPORT':'LIVE MATCH · ЯВЦЫН ДҮН',60,93,34,'#b9ff56');
+  text(tied?'ОНООГООР ТЭРГҮҮЛЭГЧДИЙН НЭГ':'ШИЛДЭГ ОНООЧ',60,175,62,'#ffffff');
+  text(m.homeTeamName+'  '+m.homeSets+' : '+m.awaySets+'  '+m.awayTeamName,60,235,34,'#c7d6e7');
+  g.fillStyle='#203950';g.fillRect(60,280,960,560);
+  var photoDrawn=false;
+  if(r.player && r.player.photo){
+    try{
+      var img=new Image();
+      await new Promise(function(resolve,reject){img.onload=resolve;img.onerror=reject;img.src=r.player.photo;});
+      var scale=Math.max(960/img.width,560/img.height);
+      g.save();g.beginPath();g.rect(60,280,960,560);g.clip();
+      g.drawImage(img,60+(960-img.width*scale)/2,280+(560-img.height*scale)/2,img.width*scale,img.height*scale);
+      g.restore();photoDrawn=true;
+    }catch(e){}
   }
-}, 600);
+  if(!photoDrawn){text(r.player?'#'+r.player.number:'?',110,610,210,'#b9ff56');text('Тоглогчийн зураг бүртгэлгүй',110,720,32,'#c7d6e7');}
+  text(posterName(r),60,920,64,'#ffffff');
+  text(r.team+(r.player?'  ·  #'+r.player.number:''),60,978,36,'#c7d6e7');
+  text(r.points,60,1100,112,'#b9ff56');text('НИЙТ ОНОО',280,1090,40,'#b9ff56');
+  [['ДОВТОЛГОО',r.kills],['ЭЙС',r.aces],['БЛОК',r.blocks]].forEach(function(a,i){
+    var x=60+i*330;g.fillStyle='#203950';g.fillRect(x,1150,300,140);text(a[1],x+20,1218,52,'#fff');text(a[0],x+20,1260,26,'#c7d6e7');
+  });
+  c.toBlob(function(blob){if(blob) downloadBlob(blob,'top-scorer-'+m.id+'.png');else toast('Постер үүсгэж чадсангүй');},'image/png');
+}
+onTap(document.getElementById('btn-matchdetail-poster'),function(){
+  var m=currentDetailMatch;if(!m)return;
+  var top=getTopScorers(m);
+  if(!top.length){toast('Онооны статистик бүртгэгдээгүй');return;}
+  if(top.length===1) renderScorerPoster(m,top[0],false).catch(function(){toast('Постер үүсгэхэд алдаа гарлаа');});
+  else openSheet('Ижил оноотой тоглогч сонгох',top.map(function(r){return {label:posterName(r)+' · '+r.team+' · '+r.points,r:r};}),function(it){renderScorerPoster(m,it.r,true).catch(function(){toast('Постер үүсгэхэд алдаа гарлаа');});});
+});
+/* ---------- INIT ---------- */
+loadDB().then(function(db){
+  DB=db;
+  renderTeamsList();
+  saveDB();
+  document.getElementById('storage-loading').remove();
+}).catch(function(){
+  document.getElementById('storage-loading').textContent='Өмнөх мэдээллийг уншиж чадсангүй. Өгөгдлийг дарж бичихээс сэргийлж аппыг зогсоолоо. Хуудсыг дахин ачаална уу.';
+});
 
 })();
 </script>
