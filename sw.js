@@ -5,7 +5,7 @@
    falls back to the cached copy when the network is unavailable (true
    offline use). Bump CACHE_NAME whenever you want to force-clear old
    cached data on user devices. */
-var CACHE_NAME = 'scorebookplus-cache-v2';
+var CACHE_NAME = 'scorebookplus-cache-v3';
 var APP_SHELL = [
   './',
   './index.html',
@@ -26,7 +26,7 @@ self.addEventListener('activate', function(event){
   event.waitUntil(
     caches.keys().then(function(keys){
       return Promise.all(
-        keys.filter(function(k){ return k !== CACHE_NAME; })
+        keys.filter(function(k){ return k.indexOf('scorebookplus-cache-')===0 && k !== CACHE_NAME; })
             .map(function(k){ return caches.delete(k); })
       );
     })
@@ -36,6 +36,8 @@ self.addEventListener('activate', function(event){
 
 self.addEventListener('fetch', function(event){
   if(event.request.method !== 'GET') return;
+  var url = new URL(event.request.url);
+  if(url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
 
   event.respondWith(
     fetch(event.request).then(function(response){
@@ -53,6 +55,7 @@ self.addEventListener('fetch', function(event){
         if(event.request.mode === 'navigate'){
           return caches.match('./index.html');
         }
+        return Response.error();
       });
     })
   );
