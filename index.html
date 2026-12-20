@@ -145,13 +145,20 @@
   #screen-lineup{background:#fff;}
   .lineup-teamname{text-align:center;font-size:20px;font-weight:800;padding:14px 0 4px;}
   .lineup-sub{text-align:center;color:var(--subtext);font-size:14px;padding-bottom:10px;}
-  .lineup-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:10px 18px;}
-  .lineup-slot{aspect-ratio:1;border:2px solid var(--blue);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#F2F1F6;}
+  .lineup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px 14px;width:100%;max-width:850px;margin:0 auto;}
+  .lineup-slot{min-width:0;height:clamp(68px,15vh,142px);border:2px solid var(--blue);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#F2F1F6;color:#111;font:inherit;padding:8px;overflow-wrap:anywhere;cursor:pointer;}
   .lineup-slot .poslabel{font-size:12px;color:var(--subtext);font-weight:700;}
   .lineup-slot .pname{font-size:15px;font-weight:700;text-align:center;padding:0 4px;}
   .lineup-slot.filled{background:#E8F0FE;}
-  .lineup-actions{display:flex;gap:10px;padding:16px;}
-  .lineup-actions .bigbtn{flex:1;margin:0;}
+  .lineup-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+  .lineup-footer{flex:0 0 auto;width:100%;border-top:1px solid var(--divider);background:var(--bg);padding:10px 12px max(10px,env(safe-area-inset-bottom));}
+  .lineup-actions{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;max-width:850px;margin:auto;}
+  .lineup-actions .bigbtn{min-width:0;min-height:46px;margin:0;border:0;cursor:pointer;padding:10px 8px;font-size:14px;line-height:1.25;white-space:normal;}
+  #btn-lineup-next{background:var(--blue);font-size:16px;font-weight:800;}
+  .lineup-selection-status{text-align:center;color:var(--subtext);font-size:13px;padding:2px 14px 12px;margin:0;}
+  @media(max-width:560px){.lineup-actions{grid-template-columns:1fr 1fr;}.lineup-actions #btn-lineup-next{grid-column:1/-1;}.lineup-grid{gap:7px;padding:8px 12px;}.lineup-slot{border-radius:9px;}.lineup-teamname{padding-top:8px;}.lineup-sub{padding:0 10px 6px;}}
+  @media(max-height:500px){.lineup-footer{padding:6px;}.lineup-actions{grid-template-columns:1fr 1fr 1.5fr;}.lineup-actions #btn-lineup-next{grid-column:auto;}.lineup-actions .bigbtn{min-height:40px;padding:6px;font-size:13px;}}
+  .suite-dark #screen-lineup{background:var(--bg);}.suite-dark .lineup-slot{background:#253548;color:#e6f1ff;}.suite-dark .lineup-slot.filled{background:#24496a;}
   .lineup-actions .bigbtn.secondary{background:#8E8E93;}
   .setheader{background:#8e8e93;color:#fff;padding:8px 10px;font-weight:700;font-size:15px;display:flex;justify-content:space-between;position:sticky;top:0;}
   .logentry{padding:9px 10px;border-bottom:1px solid #ddd;font-size:15px;}
@@ -504,16 +511,19 @@
       <div class="title" id="lineup-title">Starting Lineup</div>
       <div style="width:44px"></div>
     </div>
+    <div class="lineup-body">
     <div class="lineup-teamname" id="lineup-teamname">Team</div>
     <div class="lineup-sub">Байрлал бүр дээр дарж тоглогч сонгоно уу (P1 = Server)</div>
     <div id="lineup-ai-note" style="padding:0 16px 8px;display:none;"></div>
     <div class="lineup-grid" id="lineup-grid"></div>
-    <div class="lineup-actions" style="padding-bottom:0;">
-      <div class="bigbtn secondary" id="btn-lineup-autofill" style="font-size:14px;line-height:1.3;">🤖 AI зөвлөмж<br><span style="font-weight:400;font-size:11px;">2OH/1OPP/2MID/1S/1Dig</span></div>
+    <p id="lineup-selection-status" class="lineup-selection-status" aria-live="polite"></p>
     </div>
-    <div class="lineup-actions" style="padding-top:0;">
-      <div class="bigbtn secondary" id="btn-lineup-optimal-rotation" style="font-size:14px;line-height:1.3;background:#5856D6;">🔄 Оновчтой Rotation<br><span style="font-weight:400;font-size:11px;">Setter/Opp 3-р байранд эсрэг</span></div>
-      <div class="bigbtn" id="btn-lineup-next">Дараах →</div>
+    <div class="lineup-footer">
+      <div class="lineup-actions">
+        <button type="button" class="bigbtn secondary" id="btn-lineup-autofill">AI зөвлөмж</button>
+        <button type="button" class="bigbtn secondary" id="btn-lineup-optimal-rotation">Оновчтой Rotation</button>
+        <button type="button" class="bigbtn" id="btn-lineup-next">Дараах →</button>
+      </div>
     </div>
   </div>
 
@@ -3911,14 +3921,15 @@ function renderLineupScreen(){
   var grid = document.getElementById('lineup-grid');
   grid.innerHTML = '';
   for(var i=0;i<6;i++){
-    var slot = document.createElement('div');
+    var slot = document.createElement('button');slot.type='button';
     var pid = sel[i];
     var p = pid ? team.players.find(function(pl){return pl.id===pid;}) : null;
     slot.className = 'lineup-slot'+(p?' filled':'');
-    slot.innerHTML = '<div class="poslabel">P'+(i+1)+(i===0?' (Serve)':'')+'</div><div class="pname">'+(p?('#'+p.number+' '+(p.lastName||p.firstName||'')):'—')+'</div>';
-    (function(idx){ onTap(slot, function(){ openLineupPlayerPicker(idx); }); })(i);
+    var pos=document.createElement('span');pos.className='poslabel';pos.textContent='P'+(i+1)+(i===0?' (Serve)':'');var name=document.createElement('span');name.className='pname';name.textContent=p?('#'+p.number+' '+(p.lastName||p.firstName||'')):'—';slot.append(pos,name);
+    (function(idx){ slot.addEventListener('click',function(){openLineupPlayerPicker(idx);}); })(i);
     grid.appendChild(slot);
   }
+  var count=sel.filter(Boolean).length;document.getElementById('lineup-selection-status').textContent=count+'/6 байрлал сонгосон'+(count<6?' · Дутуу байсан ч үргэлжлүүлж болно.':'');
   document.getElementById('btn-lineup-next').textContent = lineupStage==='home' ? 'Дараах (Away) →' : (match.setIndex===1 ? 'Тоглолт эхлүүлэх' : 'Set '+match.setIndex+' эхлүүлэх');
 }
 function openLineupPlayerPicker(slotIdx){
@@ -4088,7 +4099,7 @@ onTap(document.getElementById('btn-lineup-optimal-rotation'), function(){
   toast('🔄 Rotation оновчлогдлоо: Setter/Opp болон OH/MB хосууд 3 байрлал зайтай, шилдэг сервертэй тоглогч P1-д');
 });
 onTap(document.getElementById('btn-lineup-next'), function(){
-  if(lineupStage==='home'){ lineupStage='away'; renderLineupScreen(); return; }
+  if(lineupStage==='home'){ lineupStage='away'; renderLineupScreen(); document.querySelector('#screen-lineup .lineup-body').scrollTop=0; return; }
   match.rotationHome = lineupHomeSel.slice();
   match.rotationAway = lineupAwaySel.slice();
   if(!suiteState().lineups[match.id])suiteState().lineups[match.id]={home:match.rotationHome.slice(),away:match.rotationAway.slice(),captured:new Date().toISOString()};
