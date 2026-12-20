@@ -644,6 +644,7 @@
   <div class="menu-row" id="nav-savedmatches">Saved Matches</div>
   <div class="menu-row" id="nav-leagues">League</div>
   <div class="menu-row" id="nav-h2h">Head-to-Head</div>
+  <div class="menu-row" id="nav-public-league">🌐 Public League Center</div>
   <div class="menu-row" id="nav-pro">📊 Volleyball Studio</div>
   <div class="menu-row" id="nav-records">🏛️ All-Time Records</div>
   <div class="menu-row" id="nav-admin" style="display:none">⚙️ Admin Dashboard</div>
@@ -759,7 +760,7 @@
 <button class="bigbtn" type="button" id="cloud-logout" style="width:100%;margin:8px 0;border:0;background:#526072">Бүртгэлээс гарах</button>
 </div>
 <p id="cloud-message" role="status" style="font-size:14px;white-space:pre-wrap;color:#364860"></p>
-<button type="button" id="auth-offline" style="display:block;width:100%;margin-top:15px;padding:12px;border:1px solid #b8cbd5;border-radius:10px;background:#fff;color:#285468;font-weight:700;font-size:14px">Интернэтгүй ашиглах</button><p style="font-size:12px;color:#617587;text-align:center;margin:12px 0 0">Төхөөрөмжид хадгалсан өмнөх мэдээллийг устгахгүй.</p></div></div></div>
+<button type="button" id="auth-offline" style="display:block;width:100%;margin-top:15px;padding:12px;border:1px solid #b8cbd5;border-radius:10px;background:#fff;color:#285468;font-weight:700;font-size:14px">Нийтийн лиг үзэх</button><p style="font-size:12px;color:#617587;text-align:center;margin:12px 0 0">Засварлахын тулд Admin эрхтэй бүртгэлээр нэвтэрнэ. Төхөөрөмжийн өмнөх мэдээлэл устахгүй.</p></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.js"></script>
 <script>
@@ -5012,7 +5013,7 @@ function activateCloud(user,row,cached){
   DB._cloudRevision=cloudRevision;
   DB._cloudDirty=!!(cached && cached._cloudDirty);
   persistRaw(DB,true);
-  match=null;renderTeamsList();showScreen('screen-teams');
+  match=null;document.getElementById('app').inert=false;renderLeaguesList();showScreen('screen-leagues');
   cloudEl('cloud-dialog').style.display='none';
   cloudStatus(DB._cloudDirty?'☁️ Синк хүлээгдэж байна':'☁️ Онлайн сан холбогдсон');
   if(DB._cloudDirty)scheduleCloudSave();
@@ -5025,6 +5026,7 @@ async function openWorkspace(){
   try{
     var user=await cloudAccount();if(!user)throw new Error('Дахин нэвтэрнэ үү.');
     if(cloudUser && cloudUser.id!==user.id)throw new Error('Эхлээд төхөөрөмжийн горим руу гарна уу.');
+    if(await loadSiteRole(user)!=='admin'){location.href='league.html';return;}
     var row=await fetchWorkspace(user);
     if(!row){cloudEl('cloud-new').style.display='block';cloudMessage('Шинэ онлайн сан үүсгэх сонголтоо хийнэ үү.');return;}
     await activateCloud(user,row,await readAccountCache(user));
@@ -5036,6 +5038,7 @@ async function createWorkspace(copy){
   setCloudBusy(true);cloudMessage('Онлайн сан үүсгэж байна…');
   try{
     var user=await cloudAccount();if(!user)throw new Error('Дахин нэвтэрнэ үү.');
+    if(await loadSiteRole(user)!=='admin'){location.href='league.html';return;}
     var payload=copy?cleanCloudPayload(DB):{teams:[],matches:[],playerTotals:{},leaderboardCutoff:8,leagues:[]};
     checkedPayload(payload);
     var result=await client().from('volleyball_workspaces').insert({user_id:user.id,payload:payload,revision:1}).select('payload,revision').single();
@@ -5068,7 +5071,7 @@ async function syncCloud(){
     DB._cloudDirty=DB._savedAt!==marker;
     persistRaw(DB,true);
     cloudStatus(DB._cloudDirty?'☁️ Синк хүлээгдэж байна':'☁️ Онлайн хадгалагдсан');
-    if(DB._cloudDirty)scheduleCloudSave();
+    if(DB._cloudDirty)scheduleCloudSave();else queuePublishedLeagues();
   }catch(e){cloudStatus('⚠️ Онлайн синк амжилтгүй · төхөөрөмжийн нөөцөө шалгана уу');}
   finally{cloudRunning=false;}
 }
@@ -5088,7 +5091,7 @@ cloudEl('nav-cloud').addEventListener('click',openCloudDialog);
 cloudEl('cloud-close').addEventListener('click',function(){if(cloudUser)cloudEl('cloud-dialog').style.display='none';});
 cloudEl('auth-tab-login').addEventListener('click',function(){setAuthMode(false);});
 cloudEl('auth-tab-register').addEventListener('click',function(){setAuthMode(true);});
-cloudEl('auth-offline').addEventListener('click',function(){if(!cloudUser){cloudEl('cloud-dialog').style.display='none';cloudEl('account-role').textContent='Төхөөрөмжийн горим · Admin биш';}});
+cloudEl('auth-offline').addEventListener('click',function(){if(!cloudUser)location.href='league.html';});
 cloudEl('cloud-password').addEventListener('keydown',function(e){if(e.key==='Enter')cloudAuth(authRegisterMode);});
 cloudEl('cloud-login').addEventListener('click',function(){cloudAuth(false);});
 cloudEl('cloud-register').addEventListener('click',function(){cloudAuth(true);});
@@ -5105,7 +5108,7 @@ window.addEventListener('online',function(){if(cloudUser && DB._cloudDirty)sched
 /* ---------- VOLLEYBALL STUDIO ---------- */
 var studioZoneMode=false, studioTab='profile', studioMatchId='', studioPlayerA='',studioPlayerB='',studioTeamId='',studioOpponentId='',studioYear='all',studioVideoURL=null;
 var broadcastJobs=new Map();
-function studioData(){if(!DB.studio)DB.studio={};['broadcasts','notes','zones'].forEach(function(k){if(!DB.studio[k])DB.studio[k]={};});return DB.studio;}
+function studioData(){if(!DB.studio)DB.studio={};['broadcasts','notes','zones','calendar','publishedLeagues','noticeRead'].forEach(function(k){if(!DB.studio[k])DB.studio[k]={};});return DB.studio;}
 function se(tag,text,cls){var el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);if(cls)el.className=cls;return el;}
 function card(parent,title){var el=se('section',undefined,'pro-card');el.appendChild(se('h3',title));parent.appendChild(el);return el;}
 function msg(parent,txt){parent.appendChild(se('p',txt));}
@@ -5126,8 +5129,8 @@ function openStudio(tab){studioTab=tab||studioTab;showScreen('screen-pro-tools')
 function renderStudio(){
   var wrap=document.getElementById('pro-wrap');wrap.replaceChildren();
   var tabs=se('div',undefined,'pro-grid');tabs.style.marginBottom='14px';
-  [['profile','Тоглогч'],['compare','Харьцуулах'],['heatmap','Attack Heatmap'],['coach','Coach'],['ranking','Power Ranking'],['awards','Season Awards'],['transfers','Шилжилт'],['media','Media Center'],['broadcast','Live Board'],['video','Видео'],['tournament','Тэмцээн']].forEach(function(it){var b=se('button',it[1],'pro-chip'+(studioTab===it[0]?' active':''));b.addEventListener('click',function(){if(studioVideoURL){URL.revokeObjectURL(studioVideoURL);studioVideoURL=null;}studioTab=it[0];renderStudio();});tabs.appendChild(b);});wrap.appendChild(tabs);
-  var fn={profile:studioProfile,compare:studioCompare,heatmap:studioHeatmap,coach:studioCoach,ranking:studioRanking,awards:studioAwards,transfers:studioTransfers,media:studioMedia,broadcast:studioBroadcast,video:studioVideo,tournament:studioTournament}[studioTab];if(fn)fn(wrap);
+  [['profile','Тоглогч'],['compare','Харьцуулах'],['heatmap','Attack Heatmap'],['coach','Coach'],['ranking','Power Ranking'],['awards','Season Awards'],['transfers','Шилжилт'],['media','Media Center'],['broadcast','Live Board'],['video','Видео'],['tournament','Тэмцээн'],['passport','Player Passport'],['momentum','Momentum'],['scouting','Scouting Report'],['calendar','Match Calendar'],['news','News Center'],['notifications','Notification Center'],['public','Public League']].forEach(function(it){var b=se('button',it[1],'pro-chip'+(studioTab===it[0]?' active':''));b.addEventListener('click',function(){if(studioVideoURL){URL.revokeObjectURL(studioVideoURL);studioVideoURL=null;}studioTab=it[0];renderStudio();});tabs.appendChild(b);});wrap.appendChild(tabs);
+  var fn={profile:studioProfile,compare:studioCompare,heatmap:studioHeatmap,coach:studioCoach,ranking:studioRanking,awards:studioAwards,transfers:studioTransfers,media:studioMedia,broadcast:studioBroadcast,video:studioVideo,tournament:studioTournament,passport:studioPassport,momentum:studioMomentum,scouting:studioScouting,calendar:studioCalendar,news:studioNews,notifications:studioNotifications,public:studioPublicLeague}[studioTab];if(fn)fn(wrap);
 }
 function choosePlayers(parent,two){var roster=studioPlayers();if(!roster.length){msg(parent,'Тоглогч бүртгэгдээгүй.');return [];}studioPlayerA=selectStudio(parent,'Тоглогч A',roster,studioPlayerA,function(v){studioPlayerA=v;renderStudio();});if(two){var others=roster.filter(function(p){return p.id!==studioPlayerA;});if(!others.length){msg(parent,'Харьцуулах хоёр дахь тоглогч алга.');return [];}studioPlayerB=selectStudio(parent,'Тоглогч B',others,studioPlayerB,function(v){studioPlayerB=v;renderStudio();});}return [roster.find(function(p){return p.id===studioPlayerA;}),roster.find(function(p){return p.id===studioPlayerB;})];}
 function studioProfile(w){var c=card(w,'Player Profile 2.0'),p=choosePlayers(c,false)[0];if(!p)return;yearPicker(c);var m=filteredMatches(),s=aggregate(p.id,m);if(p.p.photo && /^data:image\/(jpeg|png|webp);base64,/.test(p.p.photo)){var im=se('img');im.src=p.p.photo;im.alt=displayName(p.p);im.style.cssText='width:108px;height:108px;object-fit:cover;border-radius:12px';c.appendChild(im);}msg(c,p.label+' · '+(p.p.position||'Байрлалгүй'));kpis(c,[['Тоглолт',s.games],['Оноо',s.points],['Kill',s.kills],['Ace',s.aces],['Block',s.blk],['MVP',s.mvp],['Рекорд',s.best],['Hit %',s.totAtk?((s.kills-s.atkE)/s.totAtk*100).toFixed(1)+'%':'—']]);var last=getPlayerMatchHistory(p.id).slice(-5);tableStudio(c,['Огноо','Оноо','Kill','Block'],last.map(function(x){return [String(x.date).slice(0,10),points(x.stats),statsNum(x.stats,'kills'),statsNum(x.stats,'blk')];}));act(c,'Өөр багт шилжүүлэх',function(){openPlayerTransfer(p.t.id,p.id,function(){renderStudio();});});act(c,'Дэлгэрэнгүй график ба түүх',function(){openPlayerInfo(p.t.id,p.id);openPlayerStatsHistory(p.t.id,p.id);});}
@@ -5168,6 +5171,92 @@ onTap(document.getElementById('nav-referee'),function(){closeLiveMenu();var scre
 onTap(document.getElementById('nav-zone-toggle'),function(){closeLiveMenu();studioZoneMode=!studioZoneMode;toast(studioZoneMode?'Довтолгооны бүс бүртгэнэ':'Бүсийн бүртгэл унтраасан');});
 onTap(document.getElementById('nav-broadcast'),function(){closeLiveMenu();if(match){studioMatchId=match.id;saveMatchToDB();}openStudio('broadcast');});
 
+/* ---------- LEAGUE PUBLICATION / CALENDAR / PRIVATE REPORTS ---------- */
+var studioLeagueId='',studioFixtureId='',publishedQueueRunning=false,publishedQueuePending=false;
+function teamNameById(id){var t=DB.teams.find(function(x){return x.id===id;});return t?t.name:'Тодорхойгүй баг';}
+function chooseLeagueStudio(c){var opts=(DB.leagues||[]).map(function(l){return{id:l.id,label:l.name};});if(!opts.length){msg(c,'Лиг үүсгээгүй байна.');act(c,'Шинэ лиг үүсгэх',openCreateLeague);return null;}studioLeagueId=selectStudio(c,'Лиг',opts,studioLeagueId,function(v){studioLeagueId=v;renderStudio();});return DB.leagues.find(function(l){return l.id===studioLeagueId;});}
+function fixtureList(l){
+  var out=(l.fixtures||[]).map(function(f){return {id:f.id,round:'Раунд '+f.round,home:f.homeTeamId,away:f.awayTeamId,match:findFixtureMatch(f,l)};});
+  if(l.pvpBracket&&Array.isArray(l.pvpBracket.rounds))l.pvpBracket.rounds.forEach(function(round){round.forEach(function(f){if(f.homeTeamId&&f.awayTeamId)out.push({id:f.id,round:'Knockout '+f.round,home:f.homeTeamId,away:f.awayTeamId,match:f.matchId?DB.matches.find(function(m){return m.id===f.matchId;}):null});});});
+  if(l.playoff)['sf1','sf2','final','thirdPlace'].forEach(function(k){var f=l.playoff[k];if(f&&f.homeTeamId&&f.awayTeamId)out.push({id:'playoff:'+l.id+':'+k,round:playoffStageLabel(k),home:f.homeTeamId,away:f.awayTeamId,match:f.matchId?DB.matches.find(function(m){return m.id===f.matchId;}):null});});
+  return out.filter(function(f){return f.id&&f.home&&f.away;});
+}
+function publicText(v,n){return String(v==null?'':v).slice(0,n||160);}
+function publicResult(m){
+  return {home:publicText(m.homeTeamName),away:publicText(m.awayTeamName),homeSets:Number(m.homeSets)||0,awaySets:Number(m.awaySets)||0,date:publicText(m.date,32),sets:(m.sets||[]).map(function(x){return [Number(x.home)||0,Number(x.away)||0];})};
+}
+function newsFromMatch(m){
+  var x=publicResult(m),won=x.homeSets>x.awaySets?x.home:x.awaySets>x.homeSets?x.away:null;
+  return {date:x.date,title:won?won+' ялалт байгууллаа':x.home+' – '+x.away+' тоглолтын дүн',body:x.home+' '+x.homeSets+' : '+x.awaySets+' '+x.away+(x.sets.length?' · Сет: '+x.sets.map(function(z){return z.join(':');}).join(', '):'')};
+}
+function leaguePublicPayload(l){
+  var matches=DB.matches.filter(function(m){return m.completed&&m.leagueId===l.id;}),standings=new Map();
+  (l.teamIds||[]).forEach(function(id){standings.set(id,{team:publicText(teamNameById(id)),played:0,wins:0,points:0,sets:0});});
+  matches.forEach(function(m){var a=standings.get(m.homeTeamId),b=standings.get(m.awayTeamId);if(!a||!b||m.homeSets===m.awaySets)return;var hs=Number(m.homeSets)||0,as=Number(m.awaySets)||0;a.played++;b.played++;a.sets+=hs-as;b.sets+=as-hs;var home=hs>as,p=vnlPoints(Math.max(hs,as),Math.min(hs,as));if(home){a.wins++;a.points+=p.win;b.points+=p.lose;}else{b.wins++;b.points+=p.win;a.points+=p.lose;}});
+  var cal=studioData().calendar;
+  var fixtures=fixtureList(l).map(function(f){return{round:publicText(f.round,80),home:publicText(teamNameById(f.home)),away:publicText(teamNameById(f.away)),date:publicText(cal[f.id]||'',32),status:f.match?(f.match.completed?'Дууссан':'Явагдаж байна'):'Хүлээгдэж байна'};});
+  var rows=Array.from(standings.values()).sort(function(a,b){return b.points-a.points||b.wins-a.wins||b.sets-a.sets;});
+  matches.sort(function(a,b){return new Date(b.date)-new Date(a.date);});
+  return {standings:rows,fixtures:fixtures,results:matches.map(publicResult),news:matches.map(newsFromMatch)};
+}
+async function updatePublicLeague(l,token,create){
+  if(!cloudUser||siteRole!=='admin')throw Error('Admin required');
+  var payload={name:publicText(l.name),payload:leaguePublicPayload(l),updated_at:new Date().toISOString()},result;
+  if(create){payload.token=token;payload.owner_id=cloudUser.id;result=await client().from('volleyball_public_leagues').insert(payload);}
+  else{result=await client().from('volleyball_public_leagues').update(payload).eq('token',token).select('token').maybeSingle();if(!result.error&&!result.data)throw Error('Not published');}
+  if(result.error)throw result.error;
+}
+async function queuePublishedLeagues(){
+  publishedQueuePending=true;if(publishedQueueRunning||!cloudUser||siteRole!=='admin')return;
+  publishedQueueRunning=true;try{while(publishedQueuePending){publishedQueuePending=false;var ids=Object.assign({},studioData().publishedLeagues);for(var id of Object.keys(ids)){var l=DB.leagues.find(function(x){return x.id===id;});if(l){try{await updatePublicLeague(l,ids[id],false);}catch(e){cloudStatus('⚠️ Нийтийн лигийн шинэчлэлт амжилтгүй');}}}}}finally{publishedQueueRunning=false;}
+}
+function studioPublicLeague(w){
+  var c=card(w,'Public League Center'),l=chooseLeagueStudio(c);if(!l)return;
+  var data=leaguePublicPayload(l),token=studioData().publishedLeagues[l.id];
+  msg(c,'Нийтлэх мэдээлэл: лиг, багийн нэр, чансаа, хуваарь, үр дүн, багийн дүнгийн мэдээ. Тоглогчийн нэр, зураг, хувийн статистик, ID нийтлэхгүй.');
+  tableStudio(c,['Баг','Тоглолт','Ялалт','Оноо'],data.standings.map(function(x){return[x.team,x.played,x.wins,x.points];}));
+  if(!token){act(c,'Энэ лигийг нийтлэх',async function(){if(!cloudUser||siteRole!=='admin'){toast('Admin эрхтэй нэвтэрнэ үү');return;}var t=crypto.randomUUID();await updatePublicLeague(l,t,true);studioData().publishedLeagues[l.id]=t;saveDB();renderStudio();toast('Лиг нийтэлсэн');});}
+  else{var link=new URL('league.html?league='+encodeURIComponent(token),location.href).href;var a=se('a',link);a.href=link;a.target='_blank';a.rel='noopener';a.style.cssText='display:block;overflow-wrap:anywhere;margin:12px 0';c.appendChild(a);msg(c,'Admin-ын хадгалалт амжилттай болох үед нийтэлсэн лиг шинэчлэгдэнэ.');act(c,'Нийтийн хуудас нээх',function(){window.open(link,'_blank','noopener');});act(c,'Одоо шинэчлэх',async function(){await updatePublicLeague(l,token,false);toast('Лиг шинэчлэгдсэн');});act(c,'Холбоос хуулах',async function(){await navigator.clipboard.writeText(link);toast('Хуулагдсан');});act(c,'Нийтлэхээ зогсоох',async function(){var result=await client().from('volleyball_public_leagues').delete().eq('token',token);if(result.error)throw result.error;delete studioData().publishedLeagues[l.id];saveDB();renderStudio();});}
+}
+function studioCalendar(w){
+  var c=card(w,'Match Calendar'),l=chooseLeagueStudio(c);if(!l)return;var rows=fixtureList(l),cal=studioData().calendar;
+  if(!rows.length){msg(c,'Тоглох баг нь тодорхой хуваарь алга.');return;}
+  rows.sort(function(a,b){return (cal[a.id]||'9999').localeCompare(cal[b.id]||'9999');});
+  tableStudio(c,['Огноо','Тоглолт','Төлөв'],rows.map(function(f){return[cal[f.id]?new Date(cal[f.id]).toLocaleString():'Товлоогүй',teamNameById(f.home)+' – '+teamNameById(f.away),f.match&&f.match.completed?'Дууссан':'Хуваарь'];}));
+  studioFixtureId=selectStudio(c,'Товлох тоглолт',rows.map(function(f){return{id:f.id,label:f.round+' · '+teamNameById(f.home)+' – '+teamNameById(f.away)};}),studioFixtureId,function(v){studioFixtureId=v;renderStudio();});
+  var input=se('input',undefined,'pro-input');input.type='datetime-local';if(cal[studioFixtureId]){var d=new Date(cal[studioFixtureId]);input.value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}c.appendChild(input);
+  msg(c,'Огноо, цагийг таны төхөөрөмжийн цагийн бүсээр сонгоно.');
+  act(c,'Хуваарь хадгалах',function(){if(!input.value||!Number.isFinite(new Date(input.value).getTime())){toast('Огноо болон цаг оруулна уу');return;}cal[studioFixtureId]=new Date(input.value).toISOString();saveDB();renderStudio();});
+  act(c,'Товыг арилгах',function(){delete cal[studioFixtureId];saveDB();renderStudio();});
+}
+function studioPassport(w){
+  var c=card(w,'Player Passport · хувийн ID');
+  var finder=se('input',undefined,'pro-input');finder.placeholder='Player ID эсвэл QR текст';c.appendChild(finder);act(c,'ID хайх',function(){var id=finder.value.trim().replace(/^VOLLEYBALL:PLAYER:/,'');if(!studioPlayers().some(function(p){return p.id===id;})){toast('Тоглогч олдсонгүй');return;}studioPlayerA=id;renderStudio();});
+  var p=choosePlayers(c,false)[0];if(!p)return;var st=aggregate(p.id,DB.matches.filter(function(m){return m.completed;})),code='VOLLEYBALL:PLAYER:'+p.id;
+  if(p.p.photo&&/^data:image\/(jpeg|png|webp|gif);base64,/.test(p.p.photo)){var im=se('img');im.src=p.p.photo;im.alt=displayName(p.p);im.style.cssText='width:100px;height:100px;object-fit:cover;border-radius:12px';c.appendChild(im);}
+  msg(c,displayName(p.p)+' · '+p.t.name+' · #'+p.p.number+' · '+p.p.position);msg(c,'ID: '+p.id);kpis(c,[['Тоглолт',st.games],['Карьерын оноо',st.points],['MVP',st.mvp]]);
+  if(typeof window.qrcode==='function'){var q=window.qrcode(0,'M');q.addData(code);q.make();var qr=se('img');qr.src=q.createDataURL(5,12);qr.alt='Player ID QR';qr.style.cssText='width:180px;display:block;margin:12px auto';c.appendChild(qr);act(c,'Player QR татах',function(){var a=se('a');a.href=qr.src;a.download='player-id-'+p.id+'.gif';a.click();});}
+  act(c,'ID хуулах',async function(){await navigator.clipboard.writeText(code);toast('ID хуулагдсан');});msg(c,'QR нь зөвхөн дотоод тоглогчийн ID агуулна. Хувийн статистик, зураг нийтэд нээхгүй.');
+}
+function momentumRows(m){var sets={};(m.log||[]).forEach(function(e){if(e.pointSide!=='home'&&e.pointSide!=='away')return;var key=Number(e.setIndex)||1,arr=sets[key]||(sets[key]=[0]);arr.push(arr[arr.length-1]+(e.pointSide==='home'?1:-1));});return sets;}
+function studioMomentum(w){
+  var c=card(w,'Match Momentum'),m=chooseMatch(c);if(!m)return;var sets=momentumRows(m),keys=Object.keys(sets).sort(function(a,b){return Number(a)-Number(b);});if(!keys.length){msg(c,'Rally онооны log байхгүй.');return;}msg(c,'Онооны зөрүү: эерэг бол '+m.homeTeamName+', сөрөг бол '+m.awayTeamName+' баг тэргүүлж байна.');
+  keys.forEach(function(key){var arr=sets[key],cv=se('canvas');cv.width=680;cv.height=240;cv.style.cssText='width:100%;height:auto;background:#f5f8fc;border-radius:10px';c.appendChild(se('h4','Set '+key));c.appendChild(cv);var g=cv.getContext('2d'),height=Math.max(1,...arr.map(Math.abs)),x=function(i){return 38+i*612/Math.max(1,arr.length-1);},y=function(v){return 120-v*90/height;};g.strokeStyle='#b7c9d5';g.beginPath();g.moveTo(38,120);g.lineTo(650,120);g.stroke();g.fillStyle='#566b7f';g.font='14px sans-serif';g.fillText('+'+height,2,30);g.fillText('0',12,125);g.fillText('-'+height,2,215);g.strokeStyle='#185d84';g.lineWidth=3;g.beginPath();arr.forEach(function(v,i){if(i)g.lineTo(x(i),y(v));else g.moveTo(x(i),y(v));});g.stroke();var n=Number(key),target=(m.sets||[])[n-1],recorded=arr.length-1;msg(c,recorded+' rally бүртгэгдсэн'+(target&&recorded!==Number(target.home)+Number(target.away)?' · Зарим онооны log дутуу тул график бүрэн дүн биш.':''));});}
+function studioScouting(w){
+  var c=card(w,'Scouting Report'),p=choosePlayers(c,false)[0];if(!p)return;yearPicker(c);var a=aggregate(p.id,filteredMatches());var lines=[displayName(p.p)+' · '+p.t.name+' · '+p.p.position,'Тоглолт: '+a.games,'Нийт оноо: '+a.points,'Оноо/тоглолт: '+(a.games?(a.points/a.games).toFixed(2):'Мэдээлэлгүй'),'Довтолгоо: '+a.kills+' Kill / '+a.totAtk+' оролдлого','Эйс: '+a.aces+' · Блок: '+a.blk+' · Dig: '+a.digs+' · Assist: '+a.asst,'Довтолгооны үр ашиг: '+(a.totAtk?((a.kills-a.atkE)/a.totAtk*100).toFixed(1)+'%':'Мэдээлэлгүй'),'Сервисийн алдаа: '+a.srvE,'MVP: '+a.mvp,'Улирал: '+studioYear];lines.forEach(function(line){msg(c,line);});msg(c,'Тайлан нь бүртгэгдсэн гүйцэтгэлд тулгуурласан; тоглолтын тоо бага бол дүгнэлт хязгаарлагдана.');act(c,'Scouting Report татах',function(){downloadBlob(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}),'scouting-'+p.id+'.txt');});}
+function studioNews(w){var c=card(w,'Volleyball News Center'),m=chooseMatch(c);if(!m)return;if(!m.completed){msg(c,'Дууссан тоглолтын мэдээг үүсгэнэ.');return;}var n=newsFromMatch(m);msg(c,n.title);msg(c,n.body);var top=getTopScorers(m);if(top.length)msg(c,'Шилдэг онооч (хувийн урьдчилсан харагдац): '+top.map(function(t){return posterName(t);}).join(', ')+' · '+top[0].points+' оноо');var text=se('textarea',undefined,'pro-input');text.rows=5;text.value=n.title+'\n'+n.body+'\n#Volleyball';c.appendChild(text);act(c,'Facebook мэдээ хуулна',async function(){await navigator.clipboard.writeText(text.value);toast('Хуулагдсан');});act(c,'Лигийн нийтлэл шинэчлэх',function(){if(m.leagueId)studioLeagueId=m.leagueId;openStudio('public');});}
+function studioNotifications(w){
+  var c=card(w,'Notification Center · дотоод мэдэгдэл'),state=studioData(),events=[];
+  DB.matches.filter(function(m){return m.completed;}).forEach(function(m){events.push({id:'match:'+m.id,date:m.date,text:newsFromMatch(m).body});});
+  (DB.leagues||[]).forEach(function(l){fixtureList(l).forEach(function(f){var dt=state.calendar[f.id];if(dt&&!(f.match&&f.match.completed))events.push({id:'fixture:'+f.id+':'+dt,date:dt,text:'Хуваарь: '+l.name+' · '+teamNameById(f.home)+' – '+teamNameById(f.away)+' · '+new Date(dt).toLocaleString()});});});
+  studioPlayers().forEach(function(p){(p.p.transferHistory||[]).slice(1).forEach(function(t){events.push({id:'transfer:'+p.id+':'+t.fromDate,date:t.fromDate,text:displayName(p.p)+' → '+t.teamName});});});
+  events.sort(function(a,b){return new Date(b.date)-new Date(a.date);});msg(c,events.filter(function(x){return !state.noticeRead[x.id];}).length+' уншаагүй мэдэгдэл');
+  if(!events.length){msg(c,'Мэдэгдэл алга.');return;}
+  act(c,'Бүгдийг уншсан болгох',function(){events.forEach(function(x){state.noticeRead[x.id]=true;});saveDB();renderStudio();});
+  events.slice(0,100).forEach(function(e){var row=card(c,(state.noticeRead[e.id]?'':'● ')+String(e.date||'').slice(0,10));msg(row,e.text);if(!state.noticeRead[e.id])act(row,'Уншсан',function(){state.noticeRead[e.id]=true;saveDB();renderStudio();});});msg(c,'Энэ нь апп доторх мэдэгдэл. Push мэдэгдэл болон имэйл илгээхгүй.');
+}
+document.getElementById('nav-public-league').addEventListener('click',function(){closeSidebar();openStudio('public');});
+
 /* ---------- ADMIN ACCOUNT DASHBOARD ---------- */
 async function openAdminDashboard(){
   closeSidebar();
@@ -5185,6 +5274,13 @@ async function openAdminDashboard(){
   act(actions,'Лиг, тэмцээн удирдах',function(){renderLeaguesList();showScreen('screen-leagues');});
   act(actions,'Бүх өгөгдлийг JSON файлаар нөөцлөх',exportAllData);
   act(actions,'Онлайн хадгалалт ба бүртгэл',openCloudDialog);
+  act(actions,'Нийтийн лиг нийтлэх',function(){openStudio('public');});
+  act(actions,'Хуанли ба хуваарь',function(){openStudio('calendar');});
+  var access=card(wrap,'Хэрэглэгчийн эрх · зөвхөн харах');
+  var mail=se('input',undefined,'pro-input');mail.type='email';mail.placeholder='Бүртгүүлсэн, баталгаажсан имэйл';access.appendChild(mail);
+  var assignRole=selectStudio(access,'Эрх',[{id:'coach',label:'Coach · харах'},{id:'scorer',label:'Scorer · харах'},{id:'viewer',label:'Viewer · харах'}],'viewer',function(v){assignRole=v;});
+  act(access,'Эрх оноох',async function(){if(!mail.value.trim()){toast('Имэйл оруулна уу');return;}var result=await client().rpc('volleyball_assign_readonly_role',{target_email:mail.value.trim(),desired_role:assignRole});if(result.error||result.data!==true){toast('Баталгаажсан бүртгэл олдсонгүй эсвэл эрх оноох боломжгүй.');return;}mail.value='';toast('Харах эрх оноогдлоо');});
+  msg(access,'Бусад хэрэглэгч Admin-ийн хувийн мэдээллийг харахгүй; зөвхөн нийтэлсэн лиг, оноо, хуваарийг харах эрхтэй.');
   msg(actions,'Энэ Dashboard нь зөвхөн өөрийн онлайн өгөгдлийг удирдана. Бусад бүртгэлийн хувийн статистик, нууц үг болон зурагт хандах эрхгүй.');
   showScreen('screen-admin');
 }
@@ -5198,7 +5294,7 @@ async function restoreCloudOnStart(){
   try{
     var timer;
     var state=await Promise.race([
-      (async function(){var user=await cloudAccount();if(!user || user.id!==marker)return null;var row=await fetchWorkspace(user);if(!row)return null;return {user:user,row:row,cache:await readAccountCache(user)};})(),
+      (async function(){var user=await cloudAccount();if(!user || user.id!==marker)return null;if(await loadSiteRole(user)!=='admin'){location.href='league.html';return null;}var row=await fetchWorkspace(user);if(!row)return null;return {user:user,row:row,cache:await readAccountCache(user)};})(),
       new Promise(function(resolve){timer=setTimeout(function(){resolve(null);},8000);})
     ]).finally(function(){clearTimeout(timer);});
     if(state){activateCloud(state.user,state.row,state.cache);}
@@ -5215,6 +5311,7 @@ async function restoreCloudOnStart(){
 }
 loadDB().then(async function(db){
   DB=db;
+  document.getElementById('app').inert=true;
   renderTeamsList();
   saveDB();
   await restoreCloudOnStart();
