@@ -1411,7 +1411,7 @@ function renderLeaguesList(){
   var finishedCount = 0, inProgressCount = 0;
   DB.leagues.forEach(function(lg){
     var isPvp = lg.format==='pvp';
-    var isFinished = lg.format==='swiss'?!!lg.swiss.finished:isPvp ? (lg.pvpBracket && lg.pvpBracket.champion) : (lg.playoff && lg.playoff.champion);
+    var isFinished = lg.licenseDivision?licenseDivisionFinished(lg):lg.format==='swiss'?!!lg.swiss.finished:isPvp ? (lg.pvpBracket && lg.pvpBracket.champion) : (lg.playoff && lg.playoff.champion);
     if(isFinished) finishedCount++; else inProgressCount++;
   });
   var summary = document.createElement('div');
@@ -1438,15 +1438,15 @@ function renderLeaguesList(){
     row.className = 'list-row';
     row.style.flex = '1';
     var isPvp = lg.format==='pvp';
-    var isFinished = lg.format==='swiss'?!!lg.swiss.finished:isPvp ? (lg.pvpBracket && lg.pvpBracket.champion) : (lg.playoff && lg.playoff.champion);
+    var isFinished = lg.licenseDivision?licenseDivisionFinished(lg):lg.format==='swiss'?!!lg.swiss.finished:isPvp ? (lg.pvpBracket && lg.pvpBracket.champion) : (lg.playoff && lg.playoff.champion);
     var statusDot = '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+(isFinished?'var(--green)':'var(--blue)')+';margin-right:6px;"></span>';
     var champName = '';
     if(isFinished){
-      var champId = lg.format==='swiss'?null:isPvp ? lg.pvpBracket.champion : lg.playoff.champion;
+      var champId = lg.licenseDivision?licenseDivisionFinished(lg)?.champion:lg.format==='swiss'?null:isPvp ? lg.pvpBracket.champion : lg.playoff.champion;
       var champTeam = DB.teams.find(function(t){return t.id===champId;});
       if(champTeam) champName = ' · 🥇 '+escapeHtml(champTeam.name);
     }
-    var subText = lg.format==='swiss'?('Swiss · '+lg.teamIds.length+' баг · '+(lg.swiss.finished?'Дууссан':'Раунд '+lg.week)):isPvp ?
+    var subText = lg.licenseDivision?('Division '+lg.licenseDivision.division+' · '+lg.teamIds.length+' баг · '+(isFinished?'Дууссан':'Лиг')):lg.format==='swiss'?('Swiss · '+lg.teamIds.length+' баг · '+(lg.swiss.finished?'Дууссан':'Раунд '+lg.week)):isPvp ?
       ('🥊 PvP Knockout · '+lg.teamIds.length+' баг'+(isFinished?' · Дууссан'+champName:'')) :
       (lg.activeTeamIds.length+' баг үлдсэн / '+lg.teamIds.length+' нийт · 7 хоног '+lg.week+(isFinished?champName:''));
     row.innerHTML = '<div><div class="lname">'+statusDot+escapeHtml(lg.name)+'</div><div class="lsub">'+subText+'</div></div><div class="chev">›</div>';
@@ -1468,6 +1468,7 @@ function renderLeaguesList(){
 function deleteLeague(leagueId){
   var lg = DB.leagues.find(function(l){return l.id===leagueId;});
   if(!lg) return;
+  if(lg.licenseDivision||lg.licensePlayoffOf||lg.swiss&&lg.swiss.licenseSeason){toast('Улирлын архивтай холбоотой лигийг устгахгүй.');return;}
   if((lg.format==='swiss'||lg.swissPlayoffOf)&&!suiteAdmin())return;if(DB.leagues.some(function(l){return l.swiss&&(l.swiss.playoffId===leagueId||l.swiss.promotion&&l.swiss.promotion.nextId===leagueId);})||lg.swiss&&(lg.swiss.playoffId||lg.swiss.promotion)){toast('Дараагийн шаттай холбогдсон лигийг устгах боломжгүй.');return;}
   customConfirm('"'+lg.name+'" лигийг бүрэн устгах уу? Энэ лигийн leaderboard, grid, standings, playoff, fixtures бүгд устана. Тоглогчдын хувийн статистик (Kill/Ace/Dig гэх мэт) болон тоглолтын түүх Saved Matches-д хэвээр хадгалагдана. Энэ үйлдлийг буцаах боломжгүй.', function(){
     DB.leagues = DB.leagues.filter(function(l){return l.id!==leagueId;});
@@ -1635,7 +1636,7 @@ function generateRoundRobinFixtures(teamIds){
   return fixtures;
 }
 function findFixtureMatch(fixture, league){
-  if(league.format==='swiss')return DB.matches.find(function(m){return m.leagueId===league.id&&m.swissFixtureId===fixture.id;});
+  if(league.format==='swiss'||league.licenseDivision)return DB.matches.find(function(m){return m.leagueId===league.id&&m.swissFixtureId===fixture.id;});
   if(fixture.matchId){
     var m = DB.matches.find(function(x){return x.id===fixture.matchId;});
     if(m) return m;
@@ -1734,6 +1735,7 @@ function renderLeagueDetail(){
   if(!league.format) league.format = 'roundrobin';
   document.getElementById('league-detail-title').textContent = league.name;
   if(league.format==='swiss'){swissScreen(league);return;}
+  if(league.licenseDivision){licenseScreen(league);return;}
   document.getElementById('tab-league-grid').textContent='Grid';
   var isPvp = league.format==='pvp';
   if(isPvp){
@@ -1782,6 +1784,7 @@ onTap(document.getElementById('btn-league-delete'), function(){
 function deleteLeagueAndGoBack(leagueId){
   var lg = DB.leagues.find(function(l){return l.id===leagueId;});
   if(!lg) return;
+  if(lg.licenseDivision||lg.licensePlayoffOf||lg.swiss&&lg.swiss.licenseSeason){toast('Улирлын архивтай холбоотой лигийг устгахгүй.');return;}
   if((lg.format==='swiss'||lg.swissPlayoffOf)&&!suiteAdmin())return;if(DB.leagues.some(function(l){return l.swiss&&(l.swiss.playoffId===leagueId||l.swiss.promotion&&l.swiss.promotion.nextId===leagueId);})||lg.swiss&&(lg.swiss.playoffId||lg.swiss.promotion)){toast('Дараагийн шаттай холбогдсон лигийг устгах боломжгүй.');return;}
   customConfirm('"'+lg.name+'" лигийг бүрэн устгах уу? Энэ лигийн leaderboard, grid, standings, playoff, fixtures бүгд устана. Тоглогчдын хувийн статистик болон тоглолтын түүх Saved Matches-д хэвээр хадгалагдана. Энэ үйлдлийг буцаах боломжгүй.', function(){
     DB.leagues = DB.leagues.filter(function(l){return l.id!==leagueId;});
@@ -1855,6 +1858,7 @@ function renderPvpBracketTab(league){
 function startPvpMatch(league, roundIdx, slotIdx){
   if(league.swissPlayoffOf){if(!suiteAdmin())return;var earlier=league.pvpBracket.rounds.slice(0,roundIdx).flat().filter(function(f){return f.homeTeamId&&f.awayTeamId;});if(!earlier.every(function(f){return swissApproved(pvpFixtureResult(f));})){toast('Өмнөх шатны бүх дүнг батална уу');return;}}
   var fx = league.pvpBracket.rounds[roundIdx][slotIdx];
+  if(league.licensePlayoffOf){var saved=DB.matches.find(function(m){return !m.completed&&m.leagueId===league.id&&m.homeTeamId===fx.homeTeamId&&m.awayTeamId===fx.awayTeamId;});if(saved){resumeMatch(saved);return;}}
   if(!startMatch(fx.homeTeamId, fx.awayTeamId, league.id))return;
   pendingPvpStage = {leagueId: league.id, roundIdx: roundIdx, slotIdx: slotIdx};
 }
@@ -2689,6 +2693,7 @@ function renderTeamsList(){
 function deleteTeam(teamId){
   var team = DB.teams.find(function(t){return t.id===teamId;});
   if(!team) return;
+  if(licenseTeamProtected(teamId)){toast('League License-тэй багийн түүхийг устгахгүй.');return;}
   var usedInMatches = DB.matches.some(function(m){return m.homeTeamId===teamId || m.awayTeamId===teamId;});
   var usedInLeagues = DB.leagues.some(function(l){return l.teamIds.indexOf(teamId)>=0;});
   var warn = (usedInMatches || usedInLeagues) ?
@@ -2750,7 +2755,7 @@ onTap(document.getElementById('photopicker-teamlogo'), function(){
   if(!team){ toast('Баг олдсонгүй'); return; }
   if(team.logo){
     customConfirm('Багийн логог устгах уу?', function(){
-      team.logo = null;
+      if(!licenseLogoChange(team,null))return;team.logo = null;
       saveDB();
       renderTeamLogoPicker(team);
       toast('Лого устгагдсан');
@@ -2771,7 +2776,7 @@ document.getElementById('inp-teamlogo').addEventListener('change', function(e){
     reader.onload = function(ev){
       try{
         resizeImageDataUrl(ev.target.result, 160, function(resizedDataUrl){
-          team.logo = resizedDataUrl;
+          if(!licenseLogoChange(team,resizedDataUrl))return;team.logo = resizedDataUrl;
           saveDB();
           renderTeamLogoPicker(team);
           toast('Лого хадгалагдсан');
@@ -2790,7 +2795,7 @@ document.getElementById('inp-teamlogo').addEventListener('change', function(e){
 });
 document.getElementById('inp-teamname').addEventListener('blur', function(){
   var team = DB.teams.find(function(t){return t.id===currentTeamId;});
-  if(team && this.value.trim()){ team.name = this.value.trim(); saveDB(); }
+  if(team && this.value.trim()){if(licenseTeamProtected(team.id)&&team.name!==this.value.trim()){this.value=team.name;toast('League License → Organization History хэсгээс нэр солино');return;}team.name = this.value.trim(); saveDB(); }
 });
 onTap(document.getElementById('row-teamcolor'), function(){
   renderTeamColorGrid();
@@ -2834,10 +2839,11 @@ function renderPlayersList(){
 }
 onTap(document.getElementById('btn-back-teamdetail'), function(){
   var team = DB.teams.find(function(t){return t.id===currentTeamId;});
-  if(team){ var nv=document.getElementById('inp-teamname').value.trim(); if(nv) team.name=nv; saveDB(); }
+  if(team){ var nv=document.getElementById('inp-teamname').value.trim(); if(nv&&!licenseTeamProtected(team.id)) team.name=nv; saveDB(); }
   renderTeamsList(); showScreen('screen-teams');
 });
 onTap(document.getElementById('btn-add-player'), function(){
+  if(licenseRosterLocked(currentTeamId)){toast('Roster Lock идэвхтэй');return;}
   var team = DB.teams.find(function(t){return t.id===currentTeamId;});
   var nextNum = (team.players.reduce(function(m,p){return Math.max(m,p.number);},-1))+1;
   var p = {id:uid(), number:nextNum, firstName:'', lastName:'', year:'', position:'OH', status:'Active', photo:null, inactiveReason:null, inactiveNote:'',
@@ -2877,6 +2883,7 @@ function updateNumGridCount(){
   document.getElementById('numgrid-count').textContent = team.players.length+' Players Selected';
 }
 function toggleNumber(num, cellEl){
+  if(licenseRosterLocked(currentTeamId)){toast('Roster Lock идэвхтэй');return;}
   var team = DB.teams.find(function(t){return t.id===currentTeamId;});
   var existing = team.players.find(function(p){return p.number===num;});
   if(existing){
@@ -2960,6 +2967,7 @@ function commitPlayerTransfer(oldId,playerId,newId,number){
   var oldTeam=DB.teams.find(function(t){return t.id===oldId;}),newTeam=DB.teams.find(function(t){return t.id===newId;});
   var p=oldTeam&&oldTeam.players.find(function(x){return x.id===playerId;});
   if(!p||!newTeam||oldTeam.id===newTeam.id)throw Error('Тоглогч эсвэл баг олдсонгүй.');
+  if(licenseRosterLocked(oldId)||licenseRosterLocked(newId))throw Error('Roster Lock идэвхтэй. League License хэсгээс нээнэ үү.');
   if(newTeam.players.some(function(x){return x.id===p.id||Number(x.number)===number;}))throw Error('Энэ дугаар эсвэл тоглогч бүртгэлтэй байна.');
   if(!Number.isInteger(number)||number<0||number>99)throw Error('0–99 хооронд дугаар сонгоно уу.');
   if(transferBlocked(oldTeam,newTeam,p))throw Error('Холбоотой дуусаагүй тоглолтоо эхлээд дуусгана уу.');
@@ -3394,7 +3402,7 @@ function saveCurrentPlayerForm(){
   p.lastName = document.getElementById('inp-lastname').value;
   p.position = document.getElementById('val-position').textContent;
   var raw=document.getElementById('inp-height-cm').value.trim(),cm=Number(raw);if(!raw)p.heightCm=null;else if(Number.isInteger(cm)&&cm>=1&&cm<=300)p.heightCm=cm;else toast('Өндрийг сантиметрээр зөв оруулна уу');
-  p.status = document.querySelector('#seg-status div.on').getAttribute('data-v');
+  if(!licenseRosterLocked(team.id))p.status = document.querySelector('#seg-status div.on').getAttribute('data-v');
   saveDB();
 }
 function siblingPlayer(dir){
@@ -3692,7 +3700,8 @@ function startMatch(homeId, awayId, leagueId){
   document.getElementById('match-best-of').value='5';document.getElementById('match-set-points').value='25';document.getElementById('match-final-points').value='15';document.getElementById('match-mode').value='official';document.getElementById('match-timeouts').value='2';document.getElementById('match-subs').value='6';document.getElementById('match-winby').value='2';document.getElementById('match-libero').checked=true;renderMatchRules();showScreen('screen-match-rules');return true;
 }
 function beginMatch(homeId, awayId, leagueId, rules){
-  var sl=DB.leagues.find(function(l){return l.id===leagueId;});if(sl&&sl.format==='swiss'){var sf=swissPending&&sl.fixtures.find(function(f){return f.id===swissPending.id&&f.round===sl.week&&f.homeTeamId===homeId&&f.awayTeamId===awayId;});if(!suiteAdmin()||sl.swiss.finished||!sf||findFixtureMatch(sf,sl)){toast('Swiss хуваариас тоглолт эхлүүлнэ үү');openLeagueDetail(sl.id);return;}}
+  var sl=DB.leagues.find(function(l){return l.id===leagueId;});if(sl&&sl.licenseDivision){var f=swissPending&&sl.fixtures.find(function(f){return f.id===swissPending.id&&f.homeTeamId===homeId&&f.awayTeamId===awayId;});if(!suiteAdmin()||sl.licenseDivision.playoffId||!f||findFixtureMatch(f,sl)){toast('Division хуваариас тоглолт эхлүүлнэ үү');openLeagueDetail(sl.id);return;}sl.week=f.round;}
+  if(sl&&sl.format==='swiss'){var sf=swissPending&&sl.fixtures.find(function(f){return f.id===swissPending.id&&f.round===sl.week&&f.homeTeamId===homeId&&f.awayTeamId===awayId;});if(!suiteAdmin()||sl.swiss.finished||!sf||findFixtureMatch(sf,sl)){toast('Swiss хуваариас тоглолт эхлүүлнэ үү');openLeagueDetail(sl.id);return;}}
   var reg=suiteState().registrations[leagueId]||{};if([homeId,awayId].some(function(id){return reg[id]&&reg[id].status!=='Баталгаатай';})){toast('Багийн бүртгэлийг Admin батална уу');return;}
   var home = DB.teams.find(function(t){return t.id===homeId;});
   var away = DB.teams.find(function(t){return t.id===awayId;});
@@ -3955,7 +3964,7 @@ function saveMatchToDB(){
 function deleteMatch(matchId){
   var m = DB.matches.find(function(x){return x.id===matchId;});
   if(!m) return;
-  var sl=DB.leagues.find(function(l){return l.id===m.leagueId;});if(sl&&(sl.format==='swiss'||sl.swissPlayoffOf)&&!suiteAdmin())return;
+  var sl=DB.leagues.find(function(l){return l.id===m.leagueId;});if(sl&&(sl.format==='swiss'||sl.swissPlayoffOf||sl.licenseDivision)&&!suiteAdmin())return;
   if(swissLocked(m)){toast('Дараагийн шат үүссэн тул энэ үр дүнг устгах боломжгүй.');return;}
   var msg = 'Энэ тоглолтыг бүрэн устгах уу? Хэрэв лигт хамаарах бол тухайн лигийн стандинг (Grid/Standings) болон багуудын MMR автоматаар дахин тооцоологдоно. Тоглогчийн Kill/Ace/Dig гэх хувийн статистик энэ тоглолтоос хасагдана. Устгасан тоглолтыг Backup & Audit-аас сэргээж болно.';
   customConfirm(msg, function(){
@@ -4932,7 +4941,7 @@ onTap(document.getElementById('btn-matchdetail-delete'), function(){
   deleteMatch(currentDetailMatch.id);
 });
 function resumeMatch(m){
-  var sl=DB.leagues.find(function(l){return l.id===m.leagueId;});if(sl&&(sl.format==='swiss'||sl.swissPlayoffOf)&&!suiteAdmin())return;
+  var sl=DB.leagues.find(function(l){return l.id===m.leagueId;});if(sl&&(sl.format==='swiss'||sl.swissPlayoffOf||sl.licenseDivision)&&!suiteAdmin())return;
   var home = DB.teams.find(function(t){return t.id===m.homeTeamId;}) || {id:m.homeTeamId, name:m.homeTeamName, players:[]};
   var away = DB.teams.find(function(t){return t.id===m.awayTeamId;}) || {id:m.awayTeamId, name:m.awayTeamName, players:[]};
   match = {
@@ -5300,7 +5309,7 @@ function suiteCanTransfer(){var a=suiteState().transferWindow;if(!a.enabled)retu
 function suiteCareer(w){var c=card(w,'Career History & Efficiency'),p=choosePlayers(c,false)[0];if(!p)return;var matches=DB.matches.filter(function(m){return m.completed;});var groups={};matches.forEach(function(m){var l=DB.leagues.find(function(l){return l.id===m.leagueId;}),key=(l&&suiteMeta(l).season)||String(m.date).slice(0,4)||'—';(groups[key]||(groups[key]=[])).push(m);});var rows=Object.keys(groups).sort().map(function(k){var a=aggregate(p.id,groups[k]);return [k,a.games,a.points,a.kills,a.aces,a.blk,a.digs,a.totAtk?((a.kills-a.atkE)/a.totAtk*100).toFixed(1)+'%':'—',a.mvp];}).filter(function(r){return r[1]>0;});var old=seasonFind(p.t,p.p);if(old){var a=seasonTotals(old);rows.unshift(['Season 1 (архив)','—',a.points,a.kills,a.aces,a.blocks,a.digs,'—','—']);}tableStudio(c,['Улирал','Тоглолт','Оноо','Kill','Ace','Block','Dig','Hit %','MVP'],rows);if(!rows.length)msg(c,'Бүртгэгдсэн статистик байхгүй.');}
 function suiteServe(w){var c=card(w,'Serve Heatmap'),m=chooseMatch(c);if(!m)return;var side=selectStudio(c,'Баг',[{id:'home',label:m.homeTeamName},{id:'away',label:m.awayTeamName}],suiteServe.side||'home',function(v){suiteServe.side=v;suiteServeEvent='';renderStudio();});var events=(m.log||[]).filter(function(e){return e.action==='serve'&&e.side===side;}),zones=suiteState().serveZones[m.id]||(suiteState().serveZones[m.id]={});var total=[0,0,0,0,0,0,0];events.forEach(function(e){var z=Number(zones[e.id]);if(z>=1&&z<=6)total[z]++;});var count=total.reduce(function(a,b){return a+b;},0),grid=se('div',undefined,'suite-court');[4,3,2,5,6,1].forEach(function(z){var b=se('div','P'+z+' · '+total[z]);b.style.background='rgba(0,160,136,'+(0.10+0.55*total[z]/Math.max(1,count))+')';grid.appendChild(b);});c.appendChild(grid);msg(c,'Эсрэг талбайд буусан бүс · '+count+'/'+events.length+' сервис. Зөвхөн тэмдэглэсэн бүсийг тооцно.');if(!events.length)return;suiteServeEvent=selectStudio(c,'Сервисийн үйлдэл',events.map(function(e,i){return{id:e.id,label:'Set '+e.setIndex+' · '+(e.detailText||'Сервис '+(i+1))};}),suiteServeEvent,function(v){suiteServeEvent=v;renderStudio();});var sel=selectStudio(c,'Буусан бүс',[1,2,3,4,5,6].map(function(z){return{id:String(z),label:'P'+z};}),String(zones[suiteServeEvent]||1),function(v){sel=v;});act(c,'Бүс хадгалах',function(){if(!suiteAdmin())return;zones[suiteServeEvent]=Number(sel);saveDB();renderStudio();});}
 function suiteShuffled(ids){var copy=ids.slice();for(var i=copy.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=copy[i];copy[i]=copy[j];copy[j]=t;}return copy;}
-function suiteBracket(w){var c=card(w,'Tournament Draw'),l=chooseLeagueStudio(c);if(!l)return;if(l.format==='swiss'){msg(c,'Swiss-д тойрог бүрийн үр дүнгээр сугалаа үүсгэнэ.');act(c,'Swiss нээх',function(){openLeagueDetail(l.id);});return;}msg(c,'Бодит багуудын санамсаргүй дарааллаар Round Robin эсвэл Knockout сугалаа үүсгэнэ.');if(DB.matches.some(function(m){return m.leagueId===l.id;})){msg(c,'Тоглолт бүртгэгдсэн тул хуваарийг дахин сугалахгүй.');}else act(c,'Автомат сугалаа',function(){if(!suiteAdmin())return;customConfirm('Одоогийн тоглоогүй хуваарийг шинэ сугалаагаар солих уу?',function(){var ids=suiteShuffled(l.teamIds);if(l.format==='pvp')l.pvpBracket=generatePvpBracket(ids);else l.fixtures=generateRoundRobinFixtures(ids);saveDB();renderStudio();});});tableStudio(c,['Раунд','Баг 1','Баг 2'],fixtureList(l).map(function(f){return [f.round,teamNameById(f.home),teamNameById(f.away)];}));act(c,'Лигийн bracket нээх',function(){openLeagueDetail(l.id);});}
+function suiteBracket(w){var c=card(w,'Tournament Draw'),l=chooseLeagueStudio(c);if(!l)return;if(l.licenseDivision||l.licensePlayoffOf){msg(c,'League License-ийн батлагдсан хуваарь.');act(c,'Нээх',function(){openLeagueDetail(l.id);});return;}if(l.format==='swiss'){msg(c,'Swiss-д тойрог бүрийн үр дүнгээр сугалаа үүсгэнэ.');act(c,'Swiss нээх',function(){openLeagueDetail(l.id);});return;}msg(c,'Бодит багуудын санамсаргүй дарааллаар Round Robin эсвэл Knockout сугалаа үүсгэнэ.');if(DB.matches.some(function(m){return m.leagueId===l.id;})){msg(c,'Тоглолт бүртгэгдсэн тул хуваарийг дахин сугалахгүй.');}else act(c,'Автомат сугалаа',function(){if(!suiteAdmin())return;customConfirm('Одоогийн тоглоогүй хуваарийг шинэ сугалаагаар солих уу?',function(){var ids=suiteShuffled(l.teamIds);if(l.format==='pvp')l.pvpBracket=generatePvpBracket(ids);else l.fixtures=generateRoundRobinFixtures(ids);saveDB();renderStudio();});});tableStudio(c,['Раунд','Баг 1','Баг 2'],fixtureList(l).map(function(f){return [f.round,teamNameById(f.home),teamNameById(f.away)];}));act(c,'Лигийн bracket нээх',function(){openLeagueDetail(l.id);});}
 function suiteLineupCaptured(m){var item=suiteState().lineups[m.id];if(item)return item;var log=(m.log||[]).find(function(e){return e.rotationHomeBefore&&e.rotationAwayBefore;});return log?{home:log.rotationHomeBefore,away:log.rotationAwayBefore,captured:'Эхний rally'}:null;}
 function suiteRosterNames(m,side,ids){var roster=historicalTeam(m,side).players;return (ids||[]).map(function(id,i){var p=roster.find(function(x){return x.id===id;});return ['P'+(i+1),p?'#'+p.number+' '+displayName(p):'—'];});}
 function suiteMatchStatus(m){return !m.completed?'Явагдаж байна':m.approval==='pending'?'Батлах хүлээгдэж байна':m.approval==='approved'?'Баталсан':'Өмнөх бүртгэл';}
@@ -5344,8 +5353,8 @@ function openStudio(tab){studioTab=tab||studioTab;showScreen('screen-pro-tools')
 function renderStudio(){
   var wrap=document.getElementById('pro-wrap');wrap.replaceChildren();
   var tabs=se('div',undefined,'pro-grid');tabs.style.marginBottom='14px';
-  [['profile','Тоглогч'],['compare','Харьцуулах'],['heatmap','Attack Heatmap'],['coach','Coach'],['ranking','Power Ranking'],['awards','Season Awards'],['transfers','Шилжилт'],['media','Media Center'],['broadcast','Live Board'],['video','Видео'],['tournament','Тэмцээн'],['swiss','Swiss & Promotion'],['passport','Player Passport'],['momentum','Momentum'],['scouting','Scouting Report'],['calendar','Match Calendar'],['news','News Center'],['notifications','Notification Center'],['public','Public League'],['season','Season & Division'],['registration','Team Registration'],['window','Transfer Window'],['career','Career & Efficiency'],['serve','Serve Heatmap'],['draw','Tournament Draw'],['protocol','Digital Scoresheet'],['officials','Referee & Approval'],['backup','Backup & Audit'],['security','2FA Security'],['settings','Settings'],['libero','Libero Tracker'],['replay','Rally Replay'],['prob','Win Probability'],['playercards','Player Cards'],['historical','Historical Records'],['season1','Season 1 Archive'],['roster','Match Roster / DNP'],['website','League Website Builder'],['offline','Offline Sync']].forEach(function(it){var english={profile:'Player',compare:'Player Comparison',coach:'Coach & Rotations',transfers:'Transfers',tournament:'Tournament'};var b=se('button',localStorage.getItem('scorebook-lang')==='en'?(english[it[0]]||it[1]):it[1],'pro-chip'+(studioTab===it[0]?' active':''));b.addEventListener('click',function(){if(studioVideoURL){URL.revokeObjectURL(studioVideoURL);studioVideoURL=null;}studioTab=it[0];renderStudio();});tabs.appendChild(b);});wrap.appendChild(tabs);
-  var fn={profile:studioProfile,compare:studioCompare,heatmap:studioHeatmap,coach:studioCoach,ranking:studioRanking,awards:studioAwards,transfers:studioTransfers,media:studioMedia,broadcast:studioBroadcast,video:studioVideo,tournament:studioTournament,swiss:swissStudio,passport:studioPassport,momentum:studioMomentum,scouting:studioScouting,calendar:studioCalendar,news:studioNews,notifications:studioNotifications,public:studioPublicLeague,season:suiteLeague,registration:suiteRegistration,window:suiteTransfer,career:suiteCareer,serve:suiteServe,draw:suiteBracket,protocol:suiteProtocol,officials:suiteOfficials,backup:suiteBackup,security:suiteSecurity,settings:suitePreferences,libero:clubLiberoTab,replay:clubReplay,prob:clubProbability,playercards:clubPlayerCard,historical:clubRecords,season1:seasonArchiveView,roster:rosterStudio,website:clubWebsite,offline:clubOffline}[studioTab];if(fn)fn(wrap);
+  [['profile','Тоглогч'],['compare','Харьцуулах'],['heatmap','Attack Heatmap'],['coach','Coach'],['ranking','Power Ranking'],['awards','Season Awards'],['transfers','Шилжилт'],['media','Media Center'],['broadcast','Live Board'],['video','Видео'],['tournament','Тэмцээн'],['swiss','Swiss & Promotion'],['passport','Player Passport'],['momentum','Momentum'],['scouting','Scouting Report'],['calendar','Match Calendar'],['news','News Center'],['notifications','Notification Center'],['public','Public League'],['season','Season & Division'],['license','League License'],['mmr','MMR History'],['agents','Free Agents'],['registration','Team Registration'],['window','Transfer Window'],['career','Career & Efficiency'],['serve','Serve Heatmap'],['draw','Tournament Draw'],['protocol','Digital Scoresheet'],['officials','Referee & Approval'],['backup','Backup & Audit'],['security','2FA Security'],['settings','Settings'],['libero','Libero Tracker'],['replay','Rally Replay'],['prob','Win Probability'],['playercards','Player Cards'],['historical','Historical Records'],['season1','Season 1 Archive'],['roster','Match Roster / DNP'],['website','League Website Builder'],['offline','Offline Sync']].forEach(function(it){var english={profile:'Player',compare:'Player Comparison',coach:'Coach & Rotations',transfers:'Transfers',tournament:'Tournament'};var b=se('button',localStorage.getItem('scorebook-lang')==='en'?(english[it[0]]||it[1]):it[1],'pro-chip'+(studioTab===it[0]?' active':''));b.addEventListener('click',function(){if(studioVideoURL){URL.revokeObjectURL(studioVideoURL);studioVideoURL=null;}studioTab=it[0];renderStudio();});tabs.appendChild(b);});wrap.appendChild(tabs);
+  var fn={profile:studioProfile,compare:studioCompare,heatmap:studioHeatmap,coach:studioCoach,ranking:studioRanking,awards:studioAwards,transfers:studioTransfers,media:studioMedia,broadcast:studioBroadcast,video:studioVideo,tournament:studioTournament,swiss:swissStudio,passport:studioPassport,momentum:studioMomentum,scouting:studioScouting,calendar:studioCalendar,news:studioNews,notifications:studioNotifications,public:studioPublicLeague,season:suiteLeague,license:licenseHub,mmr:licenseMmrView,agents:licenseAgents,registration:suiteRegistration,window:suiteTransfer,career:suiteCareer,serve:suiteServe,draw:suiteBracket,protocol:suiteProtocol,officials:suiteOfficials,backup:suiteBackup,security:suiteSecurity,settings:suitePreferences,libero:clubLiberoTab,replay:clubReplay,prob:clubProbability,playercards:clubPlayerCard,historical:clubRecords,season1:seasonArchiveView,roster:rosterStudio,website:clubWebsite,offline:clubOffline}[studioTab];if(fn)fn(wrap);
 }
 function choosePlayers(parent,two){var roster=studioPlayers();if(!roster.length){msg(parent,'Тоглогч бүртгэгдээгүй.');return [];}studioPlayerA=selectStudio(parent,'Тоглогч A',roster,studioPlayerA,function(v){studioPlayerA=v;renderStudio();});if(two){var others=roster.filter(function(p){return p.id!==studioPlayerA;});if(!others.length){msg(parent,'Харьцуулах хоёр дахь тоглогч алга.');return [];}studioPlayerB=selectStudio(parent,'Тоглогч B',others,studioPlayerB,function(v){studioPlayerB=v;renderStudio();});}return [roster.find(function(p){return p.id===studioPlayerA;}),roster.find(function(p){return p.id===studioPlayerB;})];}
 function studioProfile(w){var c=card(w,'Player Profile 2.0'),p=choosePlayers(c,false)[0];if(!p)return;yearPicker(c);var m=filteredMatches(),s=aggregate(p.id,m);if(p.p.photo && /^data:image\/(jpeg|png|webp);base64,/.test(p.p.photo)){var im=se('img');im.src=p.p.photo;im.alt=displayName(p.p);im.style.cssText='width:108px;height:108px;object-fit:cover;border-radius:12px';c.appendChild(im);}msg(c,p.label+' · '+clubPosition(p.p.position)+(p.p.heightCm?' · '+p.p.heightCm+' см':''));kpis(c,[['Тоглолт',s.games],['Оноо',s.points],['Kill',s.kills],['Ace',s.aces],['Block',s.blk],['MVP',s.mvp],['Рекорд',s.best],['Hit %',s.totAtk?((s.kills-s.atkE)/s.totAtk*100).toFixed(1)+'%':'—']]);var last=getPlayerMatchHistory(p.id).slice(-5);tableStudio(c,['Огноо','Оноо','Kill','Block'],last.map(function(x){return [String(x.date).slice(0,10),points(x.stats),statsNum(x.stats,'kills'),statsNum(x.stats,'blk')];}));act(c,'Өөр багт шилжүүлэх',function(){openPlayerTransfer(p.t.id,p.id,function(){renderStudio();});});act(c,'Дэлгэрэнгүй график ба түүх',function(){openPlayerInfo(p.t.id,p.id);openPlayerStatsHistory(p.t.id,p.id);});}
@@ -5396,7 +5405,7 @@ function swissPair(l){
 }
 function swissReady(l){var fs=l.fixtures.filter(function(f){return f.round===l.week;});return fs.length>0&&fs.every(function(f){return swissApproved(findFixtureMatch(f,l));});}
 function swissAdvance(l){if(l.swiss.finished||!swissReady(l))return false;if(l.week>=l.swiss.maxRounds||swissRows(l).filter(function(r){return r.status==='active';}).length<2)l.swiss.finished=true;else{l.week++;swissPair(l);}return true;}
-function swissLocked(m){var l=DB.leagues.find(function(a){return a.id===m.leagueId;});if(!l)return false;if(l.swissPlayoffOf){var bracket=l.pvpBracket;return !!(bracket&&bracket.rounds.some(function(round,i){return round.some(function(f){return f.matchId===m.id;})&&(i<bracket.rounds.length-1&&bracket.rounds[i+1].some(function(f){return !!f.matchId;})||!!bracket.champion); }));}if(l.format!=='swiss')return false;var f=l.fixtures.find(function(a){return a.id===m.swissFixtureId;});return !!f&&(f.round<l.week||l.swiss.finished);}
+function swissLocked(m){var l=DB.leagues.find(function(a){return a.id===m.leagueId;});if(!l)return false;if(l.licenseDivision&&l.licenseDivision.playoffId)return true;if(l.licensePlayoffOf&&m.completed)return true;if(l.swissPlayoffOf){var bracket=l.pvpBracket;return !!(bracket&&bracket.rounds.some(function(round,i){return round.some(function(f){return f.matchId===m.id;})&&(i<bracket.rounds.length-1&&bracket.rounds[i+1].some(function(f){return !!f.matchId;})||!!bracket.champion); }));}if(l.format!=='swiss')return false;var f=l.fixtures.find(function(a){return a.id===m.swissFixtureId;});return !!f&&(f.round<l.week||l.swiss.finished);}
 function swissScreen(l){
   var x=l.swiss,wrap=document.getElementById('league-grid-wrap');wrap.replaceChildren();
   ['btn-league-startmatch','btn-league-advanceweek','btn-league-nextleague'].forEach(function(id){document.getElementById(id).style.display='none';});
@@ -5431,6 +5440,8 @@ function swissStudio(w){
   msg(c,x.wins+' хожил → шалгарна · '+x.losses+' хожигдол → хасагдана · '+(x.route==='playoff'?'Playoff':'Шууд дэвших эрх'));
   act(c,'Swiss хүснэгт, тоглолт',function(){openLeagueDetail(l.id);});
   if(!x.finished){msg(c,'Бүх тойрог дууссаны дараа шат ахиулна.');return;}
+  if(l.teamIds.length===16){act(c,'D1 / D2 — 8+8 хуваарилах',function(){openStudio('license');});}
+  if(x.licenseSeason){msg(c,'League License-д хуваарилагдсан.');return;}
   if(x.promotion){msg(c,'Дэвшилт батлагдсан: '+x.promotion.name+' · '+x.promotion.up.map(teamNameById).join(', '));act(c,'Дараагийн бүрэлдэхүүн',function(){openLeagueDetail(x.promotion.nextId);});return;}
   if(!qualified.length){msg(c,'Хожлын босго хангасан баг алга.');return;}
   var candidates=qualified;
@@ -5511,6 +5522,69 @@ function rosterRender(team,sel){var wrap=document.getElementById('lineup-roster-
 }
 function rosterReport(m,side){var r=m.rosterPlan&&m.rosterPlan[side];if(!r)return [];var t=historicalTeam(m,side),stats=m[side==='home'?'statsHome':'statsAway']||{};return t.players.filter(function(p){return r.ids.includes(p.id);}).map(function(p){var used=r.used.includes(p.id),start=r.starters.includes(p.id),out=r.excluded.includes(p.id),status=out?'DNP (бүрэлдэхүүнээс хассан)':start?'START':used?p.position==='L'?'LIBERO':'SUB':m.completed?'DNP (ороогүй)':p.position==='L'?'LIBERO (хүлээгдэж буй)':'BENCH';return ['#'+p.number+' '+displayName(p),p.position,status,used?String(points(stats[p.id])):'—'];});}
 function rosterStudio(w){var c=card(w,'Match Roster / Participation'),m=chooseMatch(c);if(!m)return;if(!m.rosterPlan){msg(c,'Хуучин тоглолтод START/SUB/DNP-ийн бүрэн бүртгэл байхгүй.');return;}['home','away'].forEach(function(side){var t=card(w,m[side+'TeamName']);tableStudio(t,['Тоглогч','Байрлал','Оролцоо','Оноо'],rosterReport(m,side));});msg(c,'0 оноотой START буюу SUB нь тоглосон гэж тооцно. Талбайд гараагүй тоглогч л DNP.');}
+
+
+/* League License: two eight-team divisions, core continuity and season archives */
+var licenseSeasonId='',licenseQualifierId='',licenseRatingId='',licenseRatingKind='team',licenseOrgTeam='',licenseAgentTeam='';
+function licenseState(){var d=studioData();if(!d.license)d.license={seasons:[],continuity:[],organizations:{},agents:[]};return d.license;}
+function licenseLeague(id){return DB.leagues.find(function(l){return l.id===id;});}
+function licenseTeam(id){return DB.teams.find(function(t){return t.id===id;});}
+function licenseActive(id){var t=licenseTeam(id);return t?Array.from(new Set((t.players||[]).filter(function(p){return p.status!=='Inactive';}).map(function(p){return p.id;}))):[];}
+function licenseCore(base,current){var active=new Set(current),count=base.filter(function(id){return active.has(id);}).length;return {count:count,total:base.length,ratio:base.length?count/base.length:0,ok:base.length>0&&count*2>=base.length};}
+function licenseLogoChange(t,next){if(!licenseTeamProtected(t.id))return true;if(!suiteAdmin())return false;var st=licenseState(),x=st.seasons.find(function(s){return !s.closedAt&&s.cores[t.id];});if(x&&!licenseCore(x.cores[t.id],licenseActive(t.id)).ok){toast('Core 50% хүрээгүй тул лого солихгүй');return false;}if(!st.organizations[t.id])st.organizations[t.id]=[];st.organizations[t.id].push({date:new Date().toISOString(),from:t.name,to:t.name,organization:t.organization||'',note:next?'Лого шинэчилсэн':'Лого устгасан',previousLogo:t.logo||null,newLogo:next||null});return true;}
+function licenseTeamProtected(id){return licenseState().seasons.some(function(s){return Object.prototype.hasOwnProperty.call(s.cores,id);});}
+function licenseRosterLocked(id){return licenseState().seasons.some(function(s){return !s.closedAt&&s.locked&&Object.prototype.hasOwnProperty.call(s.cores,id);});}
+function licensePending(ids){return DB.matches.some(function(m){return !m.completed&&(ids.includes(m.homeTeamId)||ids.includes(m.awayTeamId));})||(match&&!match.completed&&match.homeTeam&&match.awayTeam&&(ids.includes(match.homeTeam.id)||ids.includes(match.awayTeam.id)));}
+function licenseConfig(c,defaults){var n=suiteInput(c,'Улирлын нэр',defaults.name),d1=suiteInput(c,'D1 · бүтэн тойрог (1–3)',defaults.d1,'number'),d2=suiteInput(c,'D2 · бүтэн тойрог (1–3)',defaults.d2,'number');var p1=se('select',undefined,'pro-input'),p2=se('select',undefined,'pro-input');[[p1,'D1 Playoff баг',defaults.p1],[p2,'D2 Playoff баг',defaults.p2]].forEach(function(x){var l=se('label',x[1]);(x[0]===p1?[2,4]:[2,4,8]).forEach(function(v){var o=se('option',v+' баг');o.value=v;x[0].appendChild(o);});x[0].value=x[2]||4;l.appendChild(x[0]);c.appendChild(l);});return function(){var a=Number(d1.value),b=Number(d2.value);return n.value.trim()&&[1,2,3].includes(a)&&[1,2,3].includes(b)?{name:n.value.trim().slice(0,80),d1:a,d2:b,p1:Number(p1.value),p2:Number(p2.value)}:null;};}
+function licenseFixtures(ids,cycles){var all=[],roundCount=ids.length-(ids.length%2===0?1:0);for(var i=0;i<cycles;i++){generateRoundRobinFixtures(ids).forEach(function(f){if(i%2){var h=f.homeTeamId;f.homeTeamId=f.awayTeamId;f.awayTeamId=h;}f.cycle=i+1;f.round+=i*roundCount;all.push(f);});}return all;}
+function licenseValidTeams(d1,d2){var ids=d1.concat(d2);return d1.length===8&&d2.length===8&&new Set(ids).size===16&&ids.every(function(id){return licenseActive(id).length>=6;});}
+function licenseCreate(cfg,d1,d2,source,prior){if(!licenseValidTeams(d1,d2))return null;var st=licenseState(),item={id:uid(),name:cfg.name,source:source||null,prior:prior||null,createdAt:new Date().toISOString(),locked:true,cores:{},teamNames:{},d1:null,d2:null,config:cfg};d1.concat(d2).forEach(function(id){item.cores[id]=licenseActive(id);item.teamNames[id]=licenseTeam(id).name;});[[1,d1,cfg.d1,cfg.p1],[2,d2,cfg.d2,cfg.p2]].forEach(function(v){var l=swissNewLeague(cfg.name+' · D'+v[0],v[1],'roundrobin',null);l.licenseDivision={seasonId:item.id,division:v[0],cycles:v[2],playoffCount:v[3],playoffId:null};l.fixtures=licenseFixtures(v[1],v[2]);item['d'+v[0]]=l.id;DB.leagues.push(l);suiteState().leagueMeta[l.id]={season:cfg.name,division:'D'+v[0],age:''};});st.seasons.push(item);return item;}
+function licenseRows(l){var map=new Map(l.teamIds.map(function(id){return [id,{id:id,wins:0,loss:0,played:0,points:0,sets:0}];}));l.fixtures.forEach(function(f){var m=findFixtureMatch(f,l);if(!swissApproved(m))return;var a=map.get(m.homeTeamId),b=map.get(m.awayTeamId);if(!a||!b)return;var h=Number(m.homeSets),v=Number(m.awaySets),pts=vnlPoints(Math.max(h,v),Math.min(h,v));a.played++;b.played++;a.sets+=h-v;b.sets+=v-h;if(h>v){a.wins++;b.loss++;a.points+=pts.win;b.points+=pts.lose;}else{b.wins++;a.loss++;b.points+=pts.win;a.points+=pts.lose;}});return Array.from(map.values()).sort(function(a,b){return b.wins-a.wins||b.points-a.points||b.sets-a.sets||l.teamIds.indexOf(a.id)-l.teamIds.indexOf(b.id);});}
+function licenseRegularReady(l){return l.fixtures.length>0&&l.fixtures.every(function(f){return swissApproved(findFixtureMatch(f,l));});}
+function licenseDivisionFinished(l){if(!l||!l.licenseDivision||!licenseRegularReady(l))return null;var p=licenseLeague(l.licenseDivision.playoffId),b=p&&p.pvpBracket;if(!b||!b.champion||!b.rounds.flat().every(function(f){return f.homeTeamId&&f.awayTeamId&&swissApproved(pvpFixtureResult(f));}))return null;var f=b.rounds[b.rounds.length-1][0],m=pvpFixtureResult(f),winner=m.homeSets>m.awaySets?m.homeTeamId:m.awayTeamId;return winner===b.champion?{champion:winner,runner:m.homeTeamId===winner?m.awayTeamId:m.homeTeamId,league:p}:null;}
+function licenseSeedBracket(ids){var b=generatePvpBracket(ids);var n=ids.length,seeds=n===8?[0,7,3,4,1,6,2,5]:n===4?[0,3,1,2]:[0,1];b.rounds[0].forEach(function(f,i){f.homeTeamId=ids[seeds[i*2]];f.awayTeamId=ids[seeds[i*2+1]];});return b;}
+function licensePlayoff(l){if(!licenseRegularReady(l)||l.licenseDivision.playoffId)return false;var top=licenseRows(l).slice(0,l.licenseDivision.playoffCount).map(function(r){return r.id;}),p=swissNewLeague(l.name+' · Playoff',top,'pvp',l.id);p.pvpBracket=licenseSeedBracket(top);p.licensePlayoffOf=l.id;p.swissPlayoffOf=l.id;DB.leagues.push(p);suiteState().leagueMeta[p.id]=Object.assign({},suiteMeta(l));l.licenseDivision.playoffId=p.id;return true;}
+function licenseScreen(l){var d=l.licenseDivision,w=document.getElementById('league-grid-wrap');w.replaceChildren();['btn-league-startmatch','btn-league-advanceweek','btn-league-nextleague'].forEach(function(id){document.getElementById(id).style.display='none';});if(leagueDetailTab==='grid')leagueDetailTab='fixtures';['grid','standings','fixtures','players','bestxi'].forEach(function(k){var e=document.getElementById('tab-league-'+k);e.style.display=k==='grid'?'none':'block';e.classList.toggle('active',k===leagueDetailTab);});document.getElementById('tab-league-fixtures').textContent='Fixtures';document.getElementById('league-week-label').textContent='D'+d.division+' · '+d.cycles+' бүтэн тойрог · '+l.fixtures.length+' тоглолт';if(leagueDetailTab==='players'){renderLeaguePlayers(l);return;}if(leagueDetailTab==='bestxi'){renderLeagueBestXi(l);return;}var c=card(w,'Division '+d.division+' · Standings');tableStudio(c,['#','Баг','P','W','L','Pts','Set ±'],licenseRows(l).map(function(r,i){return [i+1,teamNameById(r.id),r.played,r.wins,r.loss,r.points,r.sets];}));msg(c,'Эрэмбэ: хожил → лигийн оноо → сетийн зөрүү → эхний эрэмбэ. D1-ийн 7–8-р байр доошилно.');act(c,'League License',function(){licenseSeasonId=d.seasonId;openStudio('license');});
+  if(d.playoffId)act(c,'Playoff нээх',function(){openLeagueDetail(d.playoffId);});else{var b=act(c,'Top '+d.playoffCount+' Playoff үүсгэх',function(){if(!suiteAdmin())return;if(licensePlayoff(l)){saveDB();renderLeagueDetail();}});b.disabled=!licenseRegularReady(l);}
+  if(leagueDetailTab==='standings')return;
+  var rounds=Array.from(new Set(l.fixtures.map(function(f){return f.round;})));rounds.forEach(function(n){var round=card(w,'Раунд '+n);l.fixtures.filter(function(f){return f.round===n;}).forEach(function(f){var m=findFixtureMatch(f,l),name=teamNameById(f.homeTeamId)+' — '+teamNameById(f.awayTeamId);if(m){msg(round,name+' · '+m.homeSets+':'+m.awaySets+' · '+suiteMatchStatus(m));if(!m.completed&&!d.playoffId)act(round,'Үргэлжлүүлэх',function(){if(suiteAdmin())resumeMatch(m);});else if(!swissApproved(m)&&!d.playoffId)act(round,'Дүн батлах',function(){studioMatchId=m.id;openStudio('officials');});}else if(!d.playoffId)act(round,'▶ '+name,function(){if(!suiteAdmin()||findFixtureMatch(f,l)||d.playoffId)return;if(startMatch(f.homeTeamId,f.awayTeamId,l.id))swissPending={leagueId:l.id,id:f.id};});else msg(round,name+' · Дүн алга');});});
+}
+function licenseMovement(l1,l2){var a=licenseDivisionFinished(l1),b=licenseDivisionFinished(l2);if(!a||!b)return null;var ranks=licenseRows(l1).map(function(r){return r.id;}),up=[b.champion,b.runner],down=ranks.slice(6);return {d1:ranks.slice(0,6).concat(up),d2:l2.teamIds.filter(function(id){return !up.includes(id);}).concat(down),up:up,down:down,champion1:a.champion,runner1:a.runner,champion2:b.champion,runner2:b.runner};}
+function licenseVacancies(season,ids){return ids.map(function(id){return {id:id,core:licenseCore(season.cores[id]||[],licenseActive(id))};});}
+function licenseAwards(season,l1,l2){var ids=[l1.id,l2.id,l1.licenseDivision.playoffId,l2.licenseDivision.playoffId],pool=new Map();DB.matches.filter(function(m){return ids.includes(m.leagueId)&&swissApproved(m)&&m.mvpPlayerId;}).forEach(function(m){var p=historicalTeam(m,m.mvpSide==='away'?'away':'home').players.find(function(p){return p.id===m.mvpPlayerId;});if(!p)return;var v=pool.get(p.id)||{name:displayName(p),count:0};v.count++;pool.set(p.id,v);});var sorted=Array.from(pool.values()).sort(function(a,b){return b.count-a.count;});return sorted.filter(function(v){return v.count===sorted[0]?.count;});}
+function licenseHub(w){var st=licenseState(),c=card(w,'League License · 16 баг');
+  var qualifiers=DB.leagues.filter(function(l){return l.format==='swiss'&&l.teamIds.length===16&&l.swiss.finished&&!l.swiss.licenseSeason&&!l.swiss.promotion&&!l.swiss.playoffId;});
+  if(!st.seasons.length){msg(c,'16 багийн Swiss → эрэмбээр шилдэг 8 D1, дараагийн 8 D2. Эхний улиралд дор хаяж 6 идэвхтэй тоглогчтой баг бүртгэнэ.');
+    if(!qualifiers.length){act(c,'16 багийн Swiss үүсгэх',openCreateLeague);return;}
+    licenseQualifierId=selectStudio(c,'Дууссан Swiss',qualifiers.map(function(l){return {id:l.id,label:l.name};}),licenseQualifierId,function(v){licenseQualifierId=v;renderStudio();});var q=licenseLeague(licenseQualifierId),r=swissRows(q);tableStudio(c,['#','Баг','W–L','Дивизион'],r.map(function(x,i){return [i+1,teamNameById(x.id),x.w+'–'+x.loss,i<8?'D1':'D2'];}));if(r.filter(function(x){return x.status==='qualified';}).length!==8)msg(c,'3W/3L шалгарсан баг яг 8 биш бол нийт эрэмбийн шилдэг 8-ийг сонгоно.');var read=licenseConfig(c,{name:'Season 2',d1:1,d2:1,p1:4,p2:4});act(c,'D1 / D2 үүсгэх · 8+8',function(){if(!suiteAdmin()||q.swiss.licenseSeason||st.seasons.length)return;var cfg=read();if(!cfg){toast('Улирлын нэр ба тойргийн тоог зөв бөглөнө үү');return;}var ids=r.map(function(x){return x.id;}),item=licenseCreate(cfg,ids.slice(0,8),ids.slice(8),q.id);if(!item){toast('16 өөр баг, баг бүрт 6 идэвхтэй тоглогч шаардлагатай');return;}q.swiss.licenseSeason=item.id;licenseSeasonId=item.id;saveDB();renderStudio();});return;}
+  licenseSeasonId=selectStudio(c,'Улирал',st.seasons.slice().reverse().map(function(a){return {id:a.id,label:a.name+(a.closedAt?' · архив':'')};}),licenseSeasonId,function(v){licenseSeasonId=v;renderStudio();});var x=st.seasons.find(function(a){return a.id===licenseSeasonId;});if(!x)return;var l1=licenseLeague(x.d1),l2=licenseLeague(x.d2);if(!l1||!l2)return;
+  act(c,'D1 · '+l1.licenseDivision.cycles+' тойрог',function(){openLeagueDetail(l1.id);});act(c,'D2 · '+l2.licenseDivision.cycles+' тойрог',function(){openLeagueDetail(l2.id);});
+  if(!x.closedAt){act(c,x.locked?'Roster Lock: Нээх (Admin)':'Roster Lock: Түгжих (Admin)',function(){if(!suiteAdmin())return;if(licensePending(l1.teamIds.concat(l2.teamIds))){toast('Дуусаагүй тоглолт байна');return;}x.locked=!x.locked;saveDB();renderStudio();});msg(c,'Core-ийн суурь ID улирлын эхэнд тогтоосон; Roster Lock нь баг хоорондын шилжилт, нэмэлт/хасалтыг хязгаарлана.');}
+  var core=card(w,'Core Roster · 50%'),ids=l1.teamIds.concat(l2.teamIds);tableStudio(core,['Баг','Суурь','Үлдсэн','%','Эрх'],ids.map(function(id){var q=x.finalCore&&x.finalCore[id]||licenseCore(x.cores[id],licenseActive(id));return [x.teamNames[id]||teamNameById(id),q.total,q.count,Math.round(q.ratio*100)+'%',q.ok?'Хадгална':'Сулрах'];}));
+  var org=card(w,'Organization History');licenseOrgTeam=selectStudio(org,'Баг',ids.map(function(id){return{id:id,label:teamNameById(id)};}),licenseOrgTeam,function(v){licenseOrgTeam=v;renderStudio();});var t=licenseTeam(licenseOrgTeam);if(t){var history=st.organizations[t.id]||[];tableStudio(org,['Огноо','Нэр','Байгууллага','Шалтгаан'],history.map(function(a){return [a.date.slice(0,10),a.from+' → '+a.to,a.organization||'—',a.note||'—'];}));if(!x.closedAt){var name=suiteInput(org,'Багийн нэр',t.name),o=suiteInput(org,'Байгууллага',t.organization),note=suiteInput(org,'Шилжилтийн тайлбар','');act(org,'Нэр / байгууллага батлах',function(){if(!suiteAdmin())return;if(!licenseCore(x.cores[t.id]||[],licenseActive(t.id)).ok){toast('Core 50% хүрэхгүй тул эрхтэй нэр шилжүүлэхгүй');return;}if(!name.value.trim()||licensePending([t.id])){toast('Зөв нэр оруулж, дуусаагүй тоглолтоо дуусгана уу');return;}if(!st.organizations[t.id])st.organizations[t.id]=[];st.organizations[t.id].push({date:new Date().toISOString(),from:t.name,to:name.value.trim().slice(0,100),organization:o.value.trim().slice(0,100),note:note.value.trim().slice(0,200)});t.name=name.value.trim().slice(0,100);t.organization=o.value.trim().slice(0,100);saveDB();renderStudio();});act(org,'Лого засах',function(){openTeamDetail(t.id);});}}
+  var hall=card(w,'Hall of Fame · Season MVP');var archived=st.seasons.filter(function(s){return s.closedAt&&s.results;});if(!archived.length)msg(hall,'Дууссан улирал хараахан байхгүй.');else tableStudio(hall,['Улирал','D1 алт','D1 мөнгө','D2 алт','D2 мөнгө','MVP'],archived.map(function(s){var r=s.results;return [s.name,s.teamNames[r.champion1],s.teamNames[r.runner1],s.teamNames[r.champion2],s.teamNames[r.runner2],(s.mvp||[]).map(function(v){return v.name+' ('+v.count+')';}).join(', ')||'—'];}));
+  if(x.closedAt){msg(c,'Улирал хаагдсан. Дараагийн улирал: '+(st.seasons.find(function(a){return a.id===x.nextId;})?.name||'—'));return;}
+  var move=licenseMovement(l1,l2);if(!move){msg(c,'D1 болон D2-ын бүх тойрог, Playoff-ийн дүн батлагдсаны дараа улирлыг хаана.');return;}
+  var renew=card(w,'Дараагийн улирал · Promotion / Relegation');msg(renew,'D1 ↑ '+move.up.map(teamNameById).join(', ')+' · D2 ↓ '+move.down.map(teamNameById).join(', '));
+  var assigned=move.d1.concat(move.d2),entries=licenseVacancies(x,assigned),replacement=DB.teams.filter(function(t){return !assigned.includes(t.id)&&licenseActive(t.id).length>=6;});var picks=[];
+  entries.forEach(function(e,i){if(e.core.ok)return;var lab=se('label','D'+(i<8?1:2)+' · '+teamNameById(e.id)+' эрх сулрана'),sel=se('select',undefined,'pro-input');var empty=se('option','Шинэ баг сонгох');empty.value='';sel.appendChild(empty);replacement.forEach(function(t){var o=se('option',t.name);o.value=t.id;sel.appendChild(o);});lab.appendChild(sel);renew.appendChild(lab);picks.push({index:i,input:sel});});
+  if(picks.length){msg(renew,'Сул эрхэд шинэ баг сонгоно. Нэмэлт Swiss/Knockout шалгаруулалтыг тусад нь зохион байгуулж, шалгарсан багийг энд сонгож болно.');act(renew,'Promotion Tournament үүсгэх',openCreateLeague);}
+  var config=licenseConfig(renew,{name:'Season '+(st.seasons.length+2),d1:x.config.d1,d2:x.config.d2,p1:x.config.p1,p2:x.config.p2});
+  act(renew,'Улирал хааж, шинэ D1/D2 батлах',function(){if(!suiteAdmin()||x.closedAt)return;var cfg=config(),updated=assigned.slice();picks.forEach(function(p){updated[p.index]=p.input.value;});if(!cfg||!licenseValidTeams(updated.slice(0,8),updated.slice(8))||picks.some(function(p){return !replacement.some(function(t){return t.id===p.input.value;});})){toast('16 өөр баг, 6+ идэвхтэй тоглогч, сул эрхийн сонголтоо шалгана уу');return;}if(licensePending(assigned.concat(updated))){toast('Дуусаагүй тоглолтоо дуусгана уу');return;}
+    customConfirm('Хуучин улирлыг архивлаад шинэ 8+8 багийн бүрэлдэхүүн үүсгэх үү?',function(){if(!suiteAdmin()||x.closedAt||licensePending(assigned.concat(updated)))return;var liveEntries=licenseVacancies(x,assigned);if(liveEntries.some(function(e,i){return e.core.ok!==entries[i].core.ok||e.core.count!==entries[i].core.count;})){toast('Core өөрчлөгдсөн. Дахин шалгана уу');renderStudio();return;}var next=licenseCreate(cfg,updated.slice(0,8),updated.slice(8),null,x.id);if(!next)return;var now=new Date().toISOString();x.finalCore={};entries.forEach(function(e){x.finalCore[e.id]=e.core;st.continuity.push({id:e.id,date:now,ratio:e.core.ok?e.core.ratio:0,seasonId:x.id});});x.results=move;assigned.forEach(function(id){x.teamNames[id]=teamNameById(id);});x.mvp=licenseAwards(x,l1,l2);x.closedAt=now;x.locked=false;x.nextId=next.id;licenseSeasonId=next.id;saveDB();renderStudio();});
+  });
+}
+/* Reproducible ratings from approved results, separately from the original MMR. */
+function licenseRatings(){var team=new Map(),players=new Map(),th=new Map(),ph=new Map();function get(map,id){return map.has(id)?map.get(id):1000;}function add(map,h,id,value,date,why){map.set(id,value);if(!h.has(id))h.set(id,[]);h.get(id).push({date:date,value:value,why:why});}
+  var events=DB.matches.filter(swissApproved).map(function(m){return {date:m.date,match:m};}).concat(licenseState().continuity.map(function(e){return {date:e.date,core:e};})).sort(function(a,b){return String(a.date).localeCompare(String(b.date));});
+  events.forEach(function(ev){if(ev.core){var e=ev.core,old=get(team,e.id);add(team,th,e.id,Math.round(1000+(old-1000)*e.ratio),ev.date,'Core '+Math.round(e.ratio*100)+'%');return;}
+    var m=ev.match,h=get(team,m.homeTeamId),a=get(team,m.awayTeamId),won=Number(m.homeSets)>Number(m.awaySets),delta=Math.round(24*((won?1:0)-1/(1+Math.pow(10,(a-h)/400))));add(team,th,m.homeTeamId,Math.max(0,h+delta),ev.date,m.homeTeamName+' – '+m.awayTeamName);add(team,th,m.awayTeamId,Math.max(0,a-delta),ev.date,m.homeTeamName+' – '+m.awayTeamName);
+    ['home','away'].forEach(function(side){var plan=m.rosterPlan&&m.rosterPlan[side],stat=m[side==='home'?'statsHome':'statsAway']||{},used=plan?plan.used:Object.keys(stat),roster=historicalTeam(m,side).players;Array.from(new Set(used)).forEach(function(id){var p=roster.find(function(p){return p.id===id;});if(!p)return;var z=stat[id]||{},role=p.position,impact=role==='S'?(z.asst||0):role==='L'||role==='DS'?(z.digs||0):role==='MB'?(z.blk||0)+(z.kills||0):(z.kills||0)+(z.aces||0);var errors=(z.atkE||0)+(z.srvE||0)+(z.asstE||0),bonus=Math.max(-3,Math.min(3,Math.round((impact-errors)/4))),change=Math.round((side==='home'?delta:-delta)/2)+bonus;add(players,ph,id,Math.max(0,get(players,id)+change),ev.date,'Оролцоо · '+role);});});
+  });return {team:team,players:players,th:th,ph:ph};}
+function licenseTier(v){return v>=2000?'Challenger':v>=1600?'Master':v>=1300?'Diamond':v>=1000?'Platinum':v>=700?'Gold':v>=400?'Silver':'Bronze';}
+function licenseMmrView(w){var c=card(w,'League MMR · Team / Player'),r=licenseRatings();licenseRatingKind=selectStudio(c,'Төрөл',[{id:'team',label:'Team MMR'},{id:'player',label:'Player MMR'}],licenseRatingKind,function(v){licenseRatingKind=v;licenseRatingId='';renderStudio();});var team=licenseRatingKind==='team',opts=team?DB.teams.map(function(t){return{id:t.id,label:t.name};}):studioPlayers().map(function(x){return{id:x.id,label:x.label};}).concat(licenseState().agents.map(function(p){return{id:p.id,label:displayName(p)+' · Free Agent'};})),map=team?r.team:r.players,h=team?r.th:r.ph;opts.sort(function(a,b){return (map.get(b.id)??1000)-(map.get(a.id)??1000);});tableStudio(c,['#','Нэр','MMR','Rank'],opts.map(function(x,i){var v=map.get(x.id)??1000;return [i+1,x.label,v,licenseTier(v)];}));msg(c,'Суурь 1000. Зөвхөн батлагдсан тоглолт. Team Elo K=24; Player-д багийн дүнгийн тал хувь + байрлалын бүртгэгдсэн үйлдлээс ±3. DNP өөрчлөгдөхгүй. Core өөрчлөгдөхөд 1000-аас зөрсөн оноог үлдсэн хувиар хадгална. Энэ нь хуучин MMR-ээс тусдаа туршилтын үнэлгээ.');if(!opts.length)return;licenseRatingId=selectStudio(c,'MMR түүх',opts,licenseRatingId,function(v){licenseRatingId=v;renderStudio();});var rows=h.get(licenseRatingId)||[];tableStudio(c,['Огноо','MMR','Үйл явдал'],rows.slice().reverse().map(function(x){return [String(x.date).slice(0,10),x.value,x.why];}));if(rows.length){var trend=se('div');trend.style.cssText='display:flex;align-items:flex-end;gap:3px;height:100px;overflow:auto';var max=Math.max(1,...rows.map(function(x){return x.value;}));rows.slice(-30).forEach(function(x){var bar=se('div');bar.style.cssText='background:var(--blue);width:14px;min-width:14px;border-radius:3px;height:'+Math.max(2,x.value/max*100)+'%';bar.title=String(x.value);trend.appendChild(bar);});c.appendChild(trend);}}
+function licenseAgents(w){var c=card(w,'Free Agents · Transfer Market'),st=licenseState(),roster=studioPlayers();if(roster.length){var id=selectStudio(c,'Багийн тоглогч',roster,'',function(v){c.dataset.release=v;});act(c,'Free Agent болгох',function(){if(!suiteAdmin()||!suiteCanTransfer())return;var item=roster.find(function(r){return r.id===(c.dataset.release||id);});if(!item||licenseRosterLocked(item.t.id)||licensePending([item.t.id])){toast('Roster Lock эсвэл дуусаагүй тоглолт');return;}customConfirm(displayName(item.p)+'-г баггүй тоглогч болгох уу?',function(){if(!suiteAdmin()||!suiteCanTransfer()||licenseRosterLocked(item.t.id)||licensePending([item.t.id])||!item.t.players.some(function(p){return p.id===item.p.id;}))return;DB.matches.filter(function(m){return m.completed;}).forEach(function(m){['home','away'].forEach(function(side){if(m[side+'TeamId']===item.t.id&&!Array.isArray(m[rosterKey(side)]))m[rosterKey(side)]=historicalTeam(m,side).players.map(snapshotPlayer);});});ensurePlayerTransferHistory(item.p,item.t);var hist=item.p.transferHistory;hist[hist.length-1].toDate=new Date().toISOString();hist.push({teamId:null,teamName:'Free Agent',fromDate:new Date().toISOString(),toDate:null,number:item.p.number});item.t.players=item.t.players.filter(function(p){return p.id!==item.p.id;});st.agents.push(item.p);saveDB();renderStudio();});});}
+  if(!st.agents.length){msg(c,'Баггүй тоглогч байхгүй.');return;}st.agents.forEach(function(p){var a=card(w,displayName(p)+' · '+p.position);act(a,'Багт бүртгэх',function(){if(!suiteAdmin()||!suiteCanTransfer())return;var avail=DB.teams.filter(function(t){return !licenseRosterLocked(t.id)&&!licensePending([t.id]);});openSheet('Шинэ баг',avail.map(function(t){return {label:t.name,id:t.id};}),function(it){var t=licenseTeam(it.id);if(!t)return;openSheet('Өмсгөлийн дугаар',freeTransferNumbers(t).map(function(n){return {label:'#'+n,number:n};}),function(ch){if(!suiteAdmin()||!suiteCanTransfer()||licenseRosterLocked(t.id)||licensePending([t.id])||!st.agents.some(function(q){return q.id===p.id;})||!freeTransferNumbers(t).includes(ch.number))return;var now=new Date().toISOString();p.transferHistory[p.transferHistory.length-1].toDate=now;p.transferHistory.push({teamId:t.id,teamName:t.name,fromDate:now,toDate:null,number:ch.number});p.number=ch.number;t.players.push(p);st.agents=st.agents.filter(function(q){return q.id!==p.id;});saveDB();renderStudio();});});});});msg(c,'Шилжилт зөвхөн Admin, Transfer Window, Roster Lock-ийн нөхцөлөөр. Төлбөрийн систем байхгүй.');}
 
 function studioTournament(w){var c=card(w,'Tournament Bracket & Fixtures');msg(c,'Round Robin, Knockout болон Swiss хуваарь, Playoff, лигийн хүснэгтийг ашиглана.');act(c,'Лигүүд / bracket нээх',function(){renderLeaguesList();showScreen('screen-leagues');});act(c,'Шинэ тэмцээн үүсгэх',function(){openCreateLeague();});}
 function broadcastLink(token,overlay){return new URL('scoreboard.html?match='+encodeURIComponent(token)+(overlay?'&overlay=1':''),location.href).href;}
@@ -5608,7 +5682,7 @@ function leaguePublicPayload(l){
   matches.forEach(function(m){var a=standings.get(m.homeTeamId),b=standings.get(m.awayTeamId);if(!a||!b||m.homeSets===m.awaySets)return;var hs=Number(m.homeSets)||0,as=Number(m.awaySets)||0;a.played++;b.played++;a.sets+=hs-as;b.sets+=as-hs;var home=hs>as,p=vnlPoints(Math.max(hs,as),Math.min(hs,as));if(home){a.wins++;a.points+=p.win;b.points+=p.lose;}else{b.wins++;b.points+=p.win;a.points+=p.lose;}});
   var cal=studioData().calendar;
   var fixtures=fixtureList(l).map(function(f){return{round:publicText(f.round,80),home:publicText(teamNameById(f.home)),away:publicText(teamNameById(f.away)),date:publicText(cal[f.id]||'',32),status:f.match?(f.match.completed?(f.match.approval==='pending'?'Батлах хүлээгдэж байна':'Дууссан'):'Явагдаж байна'):'Хүлээгдэж байна'};});
-  var rows=l.format==='swiss'?swissRows(l).map(function(r){return {team:publicText(teamNameById(r.id)),played:r.w+r.loss,wins:r.w,points:r.points,sets:r.diff};}):Array.from(standings.values()).sort(function(a,b){return b.points-a.points||b.wins-a.wins||b.sets-a.sets;});
+  var rows=l.licenseDivision?licenseRows(l).map(function(r){return {team:publicText(teamNameById(r.id)),played:r.played,wins:r.wins,points:r.points,sets:r.sets};}):l.format==='swiss'?swissRows(l).map(function(r){return {team:publicText(teamNameById(r.id)),played:r.w+r.loss,wins:r.w,points:r.points,sets:r.diff};}):Array.from(standings.values()).sort(function(a,b){return b.points-a.points||b.wins-a.wins||b.sets-a.sets;});
   matches.sort(function(a,b){return new Date(b.date)-new Date(a.date);});
   return {standings:rows,fixtures:fixtures,results:matches.map(publicResult),news:matches.map(function(m,i){return newsPublicItem(m,i<30);})};
 }
