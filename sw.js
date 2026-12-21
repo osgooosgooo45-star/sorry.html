@@ -5,7 +5,7 @@
    falls back to the cached copy when the network is unavailable (true
    offline use). Bump CACHE_NAME whenever you want to force-clear old
    cached data on user devices. */
-var CACHE_NAME = 'scorebookplus-cache-v13';
+var CACHE_NAME = 'scorebookplus-cache-v14';
 var APP_SHELL = [
   './',
   './index.html',
