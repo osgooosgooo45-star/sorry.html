@@ -1,0 +1,2 @@
+alter table public.volleyball_public_leagues add column branding jsonb not null default '{}'::jsonb check (jsonb_typeof(branding)='object' and branding - array['title','tagline','accent','teams'] = '{}'::jsonb and octet_length(branding::text)<=1500000);
+grant select(branding) on public.volleyball_public_leagues to anon,authenticated;
