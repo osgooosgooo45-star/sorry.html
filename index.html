@@ -5536,7 +5536,11 @@ function renderStudio(){
     });
     if(!content.children.length)content.appendChild(se('div','Ийм нэртэй хэсэг олдсонгүй. Өөр үгээр хайгаарай.','studio-empty'));
   }
-  search.addEventListener('input',function(){draw(search.value);});
+  var searchTimer=null;
+  search.addEventListener('input',function(){
+    if(searchTimer)clearTimeout(searchTimer);
+    searchTimer=setTimeout(function(){draw(search.value);},120);
+  });
   draw('');
   var fn={hub17:v17hub,identity17:v17identity,recruit17:v17recruit,dash17:v17player,wrapped17:v17wrapped,clubops17:v17ops,analytics17:v17analytics,captain17:v17availability,awards17:v17awards,schedule17:v17schedule,center17:v17center,coach17:v17coach,profile:studioProfile,rating:advancedRatingView,chemistry:advancedChemistry,academy:advancedAcademy,tactical:advancedTactics,draftroom:advancedDraft,allstar:advancedAllStar,commissioner:advancedCommissioner,trophies:advancedTrophies,prediction:advancedPrediction,compare:studioCompare,heatmap:studioHeatmap,coach:studioCoach,ranking:studioRanking,awards:studioAwards,transfers:studioTransfers,media:studioMedia,broadcast:studioBroadcast,video:studioVideo,tournament:studioTournament,swiss:swissStudio,passport:studioPassport,momentum:studioMomentum,scouting:studioScouting,calendar:studioCalendar,news:studioNews,notifications:studioNotifications,public:studioPublicLeague,season:suiteLeague,license:licenseHub,mmr:licenseMmrView,agents:licenseAgents,registration:suiteRegistration,window:suiteTransfer,career:suiteCareer,serve:suiteServe,draw:suiteBracket,protocol:suiteProtocol,officials:suiteOfficials,backup:suiteBackup,security:suiteSecurity,settings:suitePreferences,libero:clubLiberoTab,replay:clubReplay,prob:clubProbability,playercards:clubPlayerCard,historical:clubRecords,season1:seasonArchiveView,roster:rosterStudio,website:clubWebsite,offline:clubOffline}[studioTab];
   if(fn)fn(wrap);
