@@ -79,6 +79,31 @@
   #sidebar{position:fixed;top:0;left:0;bottom:0;width:72%;max-width:320px;background:var(--bg);transform:translateX(-100%);transition:transform .25s ease;z-index:51;display:flex;flex-direction:column;}
   #sidebar.open{transform:translateX(0);}
   #sidebar{overflow-y:auto;}
+
+  /* Scorebook+ grouped, searchable navigation */
+  .studio-toolbar{background:linear-gradient(135deg,#102f4e,#1b5b85);border-radius:18px;padding:20px;margin:0 0 16px;color:#fff}
+  .studio-intro-title{font-size:23px;font-weight:850;letter-spacing:-.3px}
+  .studio-intro-copy{font-size:14px;line-height:1.5;color:#d8e8f5;margin:6px 0 14px}
+  .studio-search{width:100%;padding:14px 16px;border:1px solid #d5e1ec;border-radius:12px;background:#fff;color:#142c42;font-size:16px;outline:none;user-select:text}
+  .studio-search:focus{box-shadow:0 0 0 3px rgba(90,170,255,.3)}
+  .studio-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+  .studio-quick-btn{border:1px solid rgba(255,255,255,.25);border-radius:10px;background:rgba(255,255,255,.12);color:#fff;padding:10px 7px;font-size:13px;font-weight:750;cursor:pointer}
+  .studio-categories{display:grid;gap:14px;padding-bottom:24px}
+  .studio-category{background:#fff;border:1px solid #dce5ee;border-radius:16px;padding:16px;box-shadow:0 3px 12px rgba(18,52,79,.045)}
+  .studio-category-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+  .studio-category-head h3{font-size:17px;color:#163b5a;margin:0 0 4px;font-weight:850}
+  .studio-category-head p{font-size:13px;color:#65788a;margin:0;line-height:1.45}
+  .studio-category-count{white-space:nowrap;border-radius:20px;background:#edf3f8;color:#34536d;padding:5px 9px;font-size:11px;font-weight:800}
+  .studio-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px}
+  .studio-feature{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:5px;min-height:76px;padding:12px;border:1px solid #dce6ef;border-radius:12px;background:#f7fafd;color:#16334c;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+  .studio-feature:hover{background:#edf5fc;border-color:#9bbbd5;transform:translateY(-1px)}
+  .studio-feature.active{background:#e7f1fb;border:2px solid #2877b8;padding:11px}
+  .studio-feature-title{font-size:14px;font-weight:850;line-height:1.25}
+  .studio-feature-desc{font-size:12px;line-height:1.4;color:#60768a;font-weight:500}
+  .studio-empty{background:#fff;border:1px dashed #b9c9d8;border-radius:14px;padding:28px;text-align:center;color:#63788b}
+  @media(max-width:640px){.studio-toolbar{padding:15px}.studio-intro-title{font-size:20px}.studio-quick{grid-template-columns:repeat(2,minmax(0,1fr))}.studio-category{padding:12px}.studio-category-grid{grid-template-columns:1fr 1fr}.studio-feature{min-height:86px;padding:10px}.studio-feature-title{font-size:13px}}
+  @media(max-width:380px){.studio-category-grid{grid-template-columns:1fr}}
+
   .pro-card{background:#fff;border:1px solid #dce4ec;border-radius:15px;padding:15px;margin-bottom:12px;overflow-wrap:anywhere}.pro-card h3{font-size:17px;margin:0 0 10px;color:#182c41}.pro-card p{font-size:14px;line-height:1.45;color:#40546a;margin:8px 0}.pro-chip{background:#e5edf5;color:#152a42;border:0;padding:10px 12px;border-radius:9px;font-weight:700;font-size:14px}.pro-chip.active{background:#193e62;color:white}.pro-input{width:100%;padding:11px;border:1px solid #b9c7d5;border-radius:8px;margin:8px 0;font-size:16px;background:white;color:#152b40;user-select:text}.pro-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.pro-kpi{background:#ecf2f8;padding:12px;border-radius:10px;text-align:center}.pro-kpi b{display:block;font-size:24px;color:#0c3659}.pro-kpi small{color:#45576b}.pro-action{display:block;width:100%;text-align:center;border:0;border-radius:9px;background:#17618c;color:white;font-size:15px;font-weight:700;padding:13px;margin-top:9px}.pro-table{width:100%;border-collapse:collapse;font-size:13px}.pro-table th,.pro-table td{padding:9px 5px;border-bottom:1px solid #dee7ef;text-align:left}.pro-table th{color:#486077}.ref-mode .btncol [data-action]:not([data-action=point]):not([data-action=timeout]){display:none}.ref-mode .btncol .row2:empty{display:none}.ref-mode .live-body{background:#182e45}.ref-mode .btn.point{font-size:25px;min-height:100px}.ref-mode .logpanel{min-width:65px}
   #sidebar>*{flex-shrink:0;} #sidebar>*{flex-shrink:0;}
   #sidebar .sbhead{height:64px;background:var(--blue);display:flex;align-items:center;padding:0 14px;gap:12px;}
@@ -5406,9 +5431,115 @@ function v17coach(w){var c=card(w,'Coach Assistant · Scout / Report / Training'
 
 function renderStudio(){
   var wrap=document.getElementById('pro-wrap');wrap.replaceChildren();
-  var tabs=se('div',undefined,'pro-grid');tabs.style.marginBottom='14px';
-  [['hub17','League Hub'],['identity17','Team Identity'],['recruit17','Recruitment Scout'],['dash17','Player Dashboard'],['wrapped17','Scorebook+ Wrapped'],['clubops17','Transfer Requests'],['analytics17','Clutch & Rotation'],['captain17','Captain Portal'],['awards17','Weekly & League Awards'],['schedule17','Cup & Schedule'],['center17','Match Center'],['coach17','Coach Assistant'],['profile','Тоглогч'],['rating','Player Rating'],['chemistry','Chemistry & Rivalry'],['academy','Academy & Youth'],['tactical','Tactical Board'],['draftroom','Live Draft & Trade'],['allstar','All-Star & Media Day'],['commissioner','League Commissioner'],['trophies','Trophy & Weekly Ranking'],['prediction','Match Prediction'],['compare','Харьцуулах'],['heatmap','Attack Heatmap'],['coach','Coach'],['ranking','Power Ranking'],['awards','Season Awards'],['transfers','Шилжилт'],['media','Media Center'],['broadcast','Live Board'],['video','Видео'],['tournament','Тэмцээн'],['swiss','Swiss & Promotion'],['passport','Player Passport'],['momentum','Momentum'],['scouting','Scouting Report'],['calendar','Match Calendar'],['news','News Center'],['notifications','Notification Center'],['public','Public League'],['season','Season & Division'],['license','League License'],['mmr','MMR History'],['agents','Free Agents'],['registration','Team Registration'],['window','Transfer Window'],['career','Career & Efficiency'],['serve','Serve Heatmap'],['draw','Tournament Draw'],['protocol','Digital Scoresheet'],['officials','Referee & Approval'],['backup','Backup & Audit'],['security','2FA Security'],['settings','Settings'],['libero','Libero Tracker'],['replay','Rally Replay'],['prob','Win Probability'],['playercards','Player Cards'],['historical','Historical Records'],['season1','Season 1 Archive'],['roster','Match Roster / DNP'],['website','League Website Builder'],['offline','Offline Sync']].forEach(function(it){var english={profile:'Player',compare:'Player Comparison',coach:'Coach & Rotations',transfers:'Transfers',tournament:'Tournament'};var b=se('button',localStorage.getItem('scorebook-lang')==='en'?(english[it[0]]||it[1]):it[1],'pro-chip'+(studioTab===it[0]?' active':''));b.addEventListener('click',function(){if(studioVideoURL){URL.revokeObjectURL(studioVideoURL);studioVideoURL=null;}studioTab=it[0];renderStudio();});tabs.appendChild(b);});wrap.appendChild(tabs);
-  var fn={hub17:v17hub,identity17:v17identity,recruit17:v17recruit,dash17:v17player,wrapped17:v17wrapped,clubops17:v17ops,analytics17:v17analytics,captain17:v17availability,awards17:v17awards,schedule17:v17schedule,center17:v17center,coach17:v17coach,profile:studioProfile,rating:advancedRatingView,chemistry:advancedChemistry,academy:advancedAcademy,tactical:advancedTactics,draftroom:advancedDraft,allstar:advancedAllStar,commissioner:advancedCommissioner,trophies:advancedTrophies,prediction:advancedPrediction,compare:studioCompare,heatmap:studioHeatmap,coach:studioCoach,ranking:studioRanking,awards:studioAwards,transfers:studioTransfers,media:studioMedia,broadcast:studioBroadcast,video:studioVideo,tournament:studioTournament,swiss:swissStudio,passport:studioPassport,momentum:studioMomentum,scouting:studioScouting,calendar:studioCalendar,news:studioNews,notifications:studioNotifications,public:studioPublicLeague,season:suiteLeague,license:licenseHub,mmr:licenseMmrView,agents:licenseAgents,registration:suiteRegistration,window:suiteTransfer,career:suiteCareer,serve:suiteServe,draw:suiteBracket,protocol:suiteProtocol,officials:suiteOfficials,backup:suiteBackup,security:suiteSecurity,settings:suitePreferences,libero:clubLiberoTab,replay:clubReplay,prob:clubProbability,playercards:clubPlayerCard,historical:clubRecords,season1:seasonArchiveView,roster:rosterStudio,website:clubWebsite,offline:clubOffline}[studioTab];if(fn)fn(wrap);
+  var all=[
+    ['hub17','Лигийн төв','Улирал, лиг, багуудын хүснэгт','league standings season championship'],
+    ['identity17','Багийн танилцуулга','Багийн өнгө, түүх, ахлагч','team identity club'],
+    ['recruit17','Тоглогч хайх','Шинэ тоглогч судлах, сонгох','recruitment scout'],
+    ['dash17','Тоглогчийн самбар','Тоглогчийн үзүүлэлт, амжилт','player dashboard'],
+    ['wrapped17','Улирлын тойм','Улирлын онцлох амжилт','wrapped'],
+    ['clubops17','Шилжилтийн хүсэлт','Тоглогчийн шилжилт хүсэх, хянах','transfer requests'],
+    ['analytics17','Тоглолтын дүн шинжилгээ','Тактик, эргэлт, тоглолтын статистик','clutch rotation analytics'],
+    ['captain17','Багийн ахлагчийн хэсэг','Ирц, боломж, багийн мэдээлэл','captain portal'],
+    ['awards17','Долоо хоногийн шагнал','Шилдэг тоглогч, лигийн шагнал','weekly league awards'],
+    ['schedule17','Цом ба хуваарь','Тэмцээн, тоглолтын хуваарь','cup schedule fixtures'],
+    ['center17','Тоглолтын төв','Олон талбайн тоглолт, үр дүн','match center'],
+    ['coach17','Дасгалжуулагчийн туслах','Бүрэлдэхүүн, скаут, тайлан','coach assistant'],
+    ['profile','Тоглогчийн мэдээлэл','Тоглогчийн хувийн профайл','player profile'],
+    ['rating','Тоглогчийн үнэлгээ','Тоглогчдын рейтинг','player rating'],
+    ['chemistry','Багийн уялдаа','Багийн харилцаа, өрсөлдөөн','chemistry rivalry'],
+    ['academy','Өсвөрийн академи','Залуу тоглогчдын бүртгэл','academy youth'],
+    ['tactical','Тактикийн самбар','Байрлал, тоглолтын зохион байгуулалт','tactical board'],
+    ['draftroom','Сонголт ба солилцоо','Тоглогч сонгох, наймаалах','live draft trade'],
+    ['allstar','Оддын өдөр ба медиа','Онцлох тоглогч, медиа өдөр','all star media day'],
+    ['commissioner','Лигийн комиссар','Лигийн зохион байгуулалт','league commissioner'],
+    ['trophies','Цом ба долоо хоногийн чансаа','Шагнал, эрэмбэ','trophy ranking'],
+    ['prediction','Тоглолтын таамаг','Багуудын тоглолтын таамаг','match prediction'],
+    ['compare','Тоглогч харьцуулах','Хоёр тоглогчийн үзүүлэлтийг харьцуулах','player comparison compare'],
+    ['heatmap','Довтолгооны зураглал','Довтолгооны бүсийн үзүүлэлт','attack heatmap'],
+    ['coach','Дасгалжуулагч ба эргэлт','Гарааны бүрэлдэхүүн, эргэлт','coach rotations'],
+    ['ranking','Багийн хүчний чансаа','Багуудын амжилтын эрэмбэ','power ranking'],
+    ['awards','Улирлын шагнал','Улирлын шилдгүүд','season awards'],
+    ['transfers','Тоглогчийн шилжилт','Баг хооронд шилжүүлэх','transfers'],
+    ['media','Медиа төв','Баг, тоглолтын медиа','media center'],
+    ['broadcast','Шууд онооны самбар','Тоглолтын оноог шууд харах','live board scoreboard'],
+    ['video','Видео сан','Тоглолтын бичлэг, тэмдэглэгээ','video'],
+    ['tournament','Тэмцээний удирдлага','Тэмцээн үүсгэх, удирдах','tournament'],
+    ['swiss','Swiss систем ба дэвшилт','Тэмцээний шат, оноолт','swiss promotion'],
+    ['passport','Тоглогчийн үнэмлэх','Тоглогчийн ID, QR','player passport'],
+    ['momentum','Тоглолтын хэмнэл','Онооны өөрчлөлтийн график','momentum'],
+    ['scouting','Скаутын тайлан','Тоглогчийн дэлгэрэнгүй тайлан','scouting report'],
+    ['calendar','Тоглолтын календарь','Огноо, цагийн хуваарь','match calendar'],
+    ['news','Мэдээний төв','Лиг, тоглолтын мэдээ','news center'],
+    ['notifications','Мэдэгдлийн төв','Шинэ мэдээлэл, сануулга','notification center'],
+    ['public','Нийтийн лигийн хуудас','Лигийн хүснэгт, үр дүнг нийтлэх','public league'],
+    ['season','Улирал ба дивизион','Улирлын бүтэц, ангилал','season division'],
+    ['license','Лигийн лиценз','Лигийн зөвшөөрөл, эрх','league license'],
+    ['mmr','MMR түүх','Үнэлгээний өөрчлөлтийн түүх','mmr history'],
+    ['agents','Чөлөөт тоглогчид','Баггүй тоглогчдын жагсаалт','free agents'],
+    ['registration','Багийн бүртгэл','Баг бүртгүүлэх','team registration'],
+    ['window','Шилжилтийн цонх','Шилжилт хийх хугацаа','transfer window'],
+    ['career','Карьер ба үр ашиг','Тоглогчийн карьерын үзүүлэлт','career efficiency'],
+    ['serve','Сервисийн зураглал','Сервисийн чиглэл, бүс','serve heatmap'],
+    ['draw','Тэмцээний сугалаа','Тэмцээний оноолт гаргах','tournament draw'],
+    ['protocol','Цахим онооны хуудас','Албан ёсны онооны бүртгэл','digital scoresheet'],
+    ['officials','Шүүгч ба баталгаажуулалт','Шүүгчийн тэмдэглэл, дүн батлах','referee approval'],
+    ['backup','Нөөцлөлт ба түүх','Өгөгдөл нөөцлөх, өөрчлөлт шалгах','backup audit'],
+    ['security','Хоёр шатлалт хамгаалалт','Нэвтрэлтийн нэмэлт хамгаалалт','2fa security'],
+    ['settings','Тохиргоо','Хэл болон системийн тохиргоо','settings'],
+    ['libero','Либерогийн бүртгэл','Либерогийн оролцоо, статистик','libero tracker'],
+    ['replay','Ралли давтан үзэх','Онооны дараалал, үйл явдал','rally replay'],
+    ['prob','Ялах магадлал','Тоглолтын тооцоолсон магадлал','win probability'],
+    ['playercards','Тоглогчийн карт','Тоглогчийн танилцуулгын карт','player cards'],
+    ['historical','Түүхэн амжилт','Өмнөх улирлын рекорд','historical records'],
+    ['season1','Нэгдүгээр улирлын архив','Хуучин улирлын мэдээлэл','season archive'],
+    ['roster','Тоглолтын бүрэлдэхүүн','Оролцох болон оролцохгүй тоглогч','match roster dnp'],
+    ['website','Лигийн веб хуудас','Нийтийн танилцуулга үүсгэх','league website builder'],
+    ['offline','Офлайн синк','Интернетгүй үед ажиллах, синк хийх','offline sync']
+  ];
+  var groups=[
+    {title:'Эхлэх ба лиг удирдах',desc:'Лиг, тэмцээн, улирал болон хуваариа зохион байгуулна.',icon:'🏆',ids:['hub17','schedule17','center17','tournament','swiss','draw','season','license','commissioner','public','website']},
+    {title:'Баг ба тоглогч',desc:'Баг бүртгэх, тоглогчийн мэдээлэл болон бүрэлдэхүүнээ удирдана.',icon:'👥',ids:['identity17','profile','dash17','passport','playercards','academy','registration','roster','captain17','libero']},
+    {title:'Тоглолт ба шууд оноо',desc:'Тоглолтын явц, оноо, бичлэг болон шүүгчийн бүртгэл.',icon:'🏐',ids:['broadcast','protocol','officials','calendar','video','replay','momentum','notifications']},
+    {title:'Статистик ба шагнал',desc:'Тоглогч, багийн үзүүлэлт болон улирлын амжилтыг харна.',icon:'📊',ids:['analytics17','rating','compare','heatmap','serve','prob','ranking','awards','awards17','trophies','wrapped17','career','historical','season1']},
+    {title:'Дасгалжуулалт ба тактик',desc:'Гарааны зургаа, эргэлт, тактик болон багийн бэлтгэлийг төлөвлөнө.',icon:'🧠',ids:['coach17','coach','tactical','chemistry']},
+    {title:'Скаутинг ба шилжилт',desc:'Тоглогч хайх, харьцуулах болон баг хооронд шилжүүлэх.',icon:'🔎',ids:['recruit17','scouting','clubops17','transfers','window','agents','draftroom']},
+    {title:'Мэдээ ба олон нийт',desc:'Мэдээ, медиа болон оддын арга хэмжээг удирдана.',icon:'📰',ids:['news','media','allstar']},
+    {title:'Админ ба систем',desc:'Тохиргоо, аюулгүй байдал, нөөцлөлт болон офлайн ажиллагаа.',icon:'⚙️',ids:['backup','security','settings','offline']}
+  ];
+  var toolbar=se('div',undefined,'studio-toolbar');
+  var intro=se('div',undefined,'studio-intro');
+  intro.append(se('div','Scorebook+ · Удирдлагын төв','studio-intro-title'),se('p','Хэрэгтэй хэсгээ ангиллаар сонгох эсвэл нэрээр нь хайна уу.','studio-intro-copy'));
+  toolbar.appendChild(intro);
+  var search=se('input',undefined,'studio-search');search.type='search';search.placeholder='🔎  Жишээ нь: тоглогч, оноо, хуваарь...';search.setAttribute('aria-label','Функц хайх');
+  toolbar.appendChild(search);
+  var quick=se('div',undefined,'studio-quick');
+  [['hub17','Лигийн төв'],['center17','Тоглолтын төв'],['dash17','Тоглогчийн самбар'],['protocol','Оноо бүртгэх']].forEach(function(x){var b=se('button',x[1],'studio-quick-btn');b.type='button';b.addEventListener('click',function(){studioTab=x[0];renderStudio();});quick.appendChild(b);});
+  toolbar.appendChild(quick);wrap.appendChild(toolbar);
+  var content=se('div',undefined,'studio-categories');wrap.appendChild(content);
+  function draw(filter){
+    content.replaceChildren();var query=String(filter||'').trim().toLocaleLowerCase();
+    groups.forEach(function(group){
+      var items=all.filter(function(it){return group.ids.includes(it[0])&&(!query||(it[1]+' '+it[2]+' '+it[3]).toLocaleLowerCase().includes(query));});
+      if(!items.length)return;
+      var section=se('section',undefined,'studio-category');
+      var head=se('div',undefined,'studio-category-head');
+      var heading=se('div');heading.append(se('h3',group.icon+'  '+group.title),se('p',group.desc));
+      head.appendChild(heading);head.appendChild(se('span',items.length+' хэсэг','studio-category-count'));section.appendChild(head);
+      var grid=se('div',undefined,'studio-category-grid');
+      items.forEach(function(it){
+        var b=se('button',undefined,'studio-feature'+(studioTab===it[0]?' active':''));b.type='button';b.setAttribute('aria-label',it[1]+'. '+it[2]);
+        b.append(se('span',it[1],'studio-feature-title'),se('span',it[2],'studio-feature-desc'));
+        b.addEventListener('click',function(){if(studioVideoURL){URL.revokeObjectURL(studioVideoURL);studioVideoURL=null;}studioTab=it[0];renderStudio();});
+        grid.appendChild(b);
+      });
+      section.appendChild(grid);content.appendChild(section);
+    });
+    if(!content.children.length)content.appendChild(se('div','Ийм нэртэй хэсэг олдсонгүй. Өөр үгээр хайгаарай.','studio-empty'));
+  }
+  search.addEventListener('input',function(){draw(search.value);});
+  draw('');
+  var fn={hub17:v17hub,identity17:v17identity,recruit17:v17recruit,dash17:v17player,wrapped17:v17wrapped,clubops17:v17ops,analytics17:v17analytics,captain17:v17availability,awards17:v17awards,schedule17:v17schedule,center17:v17center,coach17:v17coach,profile:studioProfile,rating:advancedRatingView,chemistry:advancedChemistry,academy:advancedAcademy,tactical:advancedTactics,draftroom:advancedDraft,allstar:advancedAllStar,commissioner:advancedCommissioner,trophies:advancedTrophies,prediction:advancedPrediction,compare:studioCompare,heatmap:studioHeatmap,coach:studioCoach,ranking:studioRanking,awards:studioAwards,transfers:studioTransfers,media:studioMedia,broadcast:studioBroadcast,video:studioVideo,tournament:studioTournament,swiss:swissStudio,passport:studioPassport,momentum:studioMomentum,scouting:studioScouting,calendar:studioCalendar,news:studioNews,notifications:studioNotifications,public:studioPublicLeague,season:suiteLeague,license:licenseHub,mmr:licenseMmrView,agents:licenseAgents,registration:suiteRegistration,window:suiteTransfer,career:suiteCareer,serve:suiteServe,draw:suiteBracket,protocol:suiteProtocol,officials:suiteOfficials,backup:suiteBackup,security:suiteSecurity,settings:suitePreferences,libero:clubLiberoTab,replay:clubReplay,prob:clubProbability,playercards:clubPlayerCard,historical:clubRecords,season1:seasonArchiveView,roster:rosterStudio,website:clubWebsite,offline:clubOffline}[studioTab];
+  if(fn)fn(wrap);
 }
 function choosePlayers(parent,two){var roster=studioPlayers();if(!roster.length){msg(parent,'Тоглогч бүртгэгдээгүй.');return [];}studioPlayerA=selectStudio(parent,'Тоглогч A',roster,studioPlayerA,function(v){studioPlayerA=v;renderStudio();});if(two){var others=roster.filter(function(p){return p.id!==studioPlayerA;});if(!others.length){msg(parent,'Харьцуулах хоёр дахь тоглогч алга.');return [];}studioPlayerB=selectStudio(parent,'Тоглогч B',others,studioPlayerB,function(v){studioPlayerB=v;renderStudio();});}return [roster.find(function(p){return p.id===studioPlayerA;}),roster.find(function(p){return p.id===studioPlayerB;})];}
 function studioProfile(w){var c=card(w,'Player Profile 2.0'),p=choosePlayers(c,false)[0];if(!p)return;yearPicker(c);var m=filteredMatches(),s=aggregate(p.id,m);if(p.p.photo && /^data:image\/(jpeg|png|webp);base64,/.test(p.p.photo)){var im=se('img');im.src=p.p.photo;im.alt=displayName(p.p);im.style.cssText='width:108px;height:108px;object-fit:cover;border-radius:12px';c.appendChild(im);}msg(c,p.label+' · '+clubPosition(p.p.position)+(p.p.heightCm?' · '+p.p.heightCm+' см':''));kpis(c,[['Тоглолт',s.games],['Оноо',s.points],['Kill',s.kills],['Ace',s.aces],['Block',s.blk],['MVP',s.mvp],['Рекорд',s.best],['Hit %',s.totAtk?((s.kills-s.atkE)/s.totAtk*100).toFixed(1)+'%':'—']]);var last=getPlayerMatchHistory(p.id).slice(-5);tableStudio(c,['Огноо','Оноо','Kill','Block'],last.map(function(x){return [String(x.date).slice(0,10),points(x.stats),statsNum(x.stats,'kills'),statsNum(x.stats,'blk')];}));act(c,'Өөр багт шилжүүлэх',function(){openPlayerTransfer(p.t.id,p.id,function(){renderStudio();});});act(c,'Дэлгэрэнгүй график ба түүх',function(){openPlayerInfo(p.t.id,p.id);openPlayerStatsHistory(p.t.id,p.id);});}
