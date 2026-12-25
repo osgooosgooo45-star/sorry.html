@@ -734,6 +734,7 @@
   <div class="menu-row" id="nav-livematchstats">Match Stats</div>
   <div class="menu-row" id="nav-endmatch">End Match</div>
   <div class="menu-row" id="nav-completeset">Complete Set</div>
+  <div class="menu-row" id="nav-finish-correction" style="display:none;">Засварыг дуусгаж хадгалах</div>
   <div class="menu-row" id="nav-exitlive">Exit (Save &amp; Continue Later)</div>
 </div>
 
@@ -3898,6 +3899,39 @@ function endMatch(){
   match.completed = true;
   match.commentary = generateMatchCommentary(match);
   saveMatchToDB();
+  if(match._correctionMode){
+    var correctedLeague=DB.leagues.find(function(l){return l.id===match.leagueId;});
+    var correctedHomeWins=match.sets.filter(function(s){return s.home>s.away;}).length;
+    var correctedAwayWins=match.sets.filter(function(s){return s.away>s.home;}).length;
+    var correctedWinner=correctedHomeWins>correctedAwayWins?match.homeTeam.id:match.awayTeam.id;
+    if(correctedLeague&&correctedLeague.pvpBracket&&correctedLeague.pvpBracket.rounds){
+      correctedLeague.pvpBracket.rounds.forEach(function(round){round.forEach(function(fx){if(fx.matchId===match.id)fx.winnerId=correctedWinner;});});
+      propagatePvpByes(correctedLeague.pvpBracket);
+    }
+    if(correctedLeague&&correctedLeague.playoff){
+      var po=correctedLeague.playoff;
+      var stageKey=['sf1','sf2','final','thirdPlace'].find(function(k){return po[k]&&po[k].matchId===match.id;});
+      if(stageKey==='sf1'||stageKey==='sf2'){
+        var semi1=playoffWinnerLoser(po.sf1),semi2=playoffWinnerLoser(po.sf2);
+        if(semi1&&semi2&&!po.final.matchId){
+          po.final.homeTeamId=semi1.winnerId;po.final.awayTeamId=semi2.winnerId;
+          po.thirdPlace.homeTeamId=semi1.loserId;po.thirdPlace.awayTeamId=semi2.loserId;
+        }
+      }else if(stageKey==='final'){
+        var finalResult=playoffWinnerLoser(po.final);
+        po.champion=finalResult?finalResult.winnerId:null;
+      }
+    }
+    if(correctedLeague&&!correctedLeague.pvpBracket&&!correctedLeague.playoff&&correctedLeague.format!=='swiss')recomputeLeaguePoints(correctedLeague);
+    recomputeAllTeamMmr();
+    var correctedRecord=DB.matches.find(function(x){return x.id===match.id;});
+    if(correctedRecord)correctedRecord.correctionMode=false;
+    match._correctionMode=false;
+    saveDB();
+    if(correctedRecord)queueBroadcast(correctedRecord);
+    pendingPvpStage=null;pendingPlayoffStage=null;
+    renderLive();openStatsModal();toast('Засвар хадгалагдлаа · лигийн оноо/MMR шинэчлэгдлээ');return;
+  }
   var homeWonMatch = match.sets.filter(function(s){return s.home>s.away;}).length >
                       match.sets.filter(function(s){return s.away>s.home;}).length;
   var homeTeamRef = DB.teams.find(function(t){return t.id===match.homeTeam.id;}) || match.homeTeam;
@@ -3975,6 +4009,7 @@ function saveMatchToDB(){
     sets: match.sets, log: match.log,
     statsHome: match.statsHome, statsAway: match.statsAway,
     completed: !!match.completed,
+    correctionMode:!!match._correctionMode,
     curHome: match.curHome, curAway: match.curAway, setIndex: match.setIndex,
     tolHome: match.tolHome, tolAway: match.tolAway, serve: match.serve,libero:match.libero||{home:null,away:null},designatedLibero:match.designatedLibero||{home:null,away:null},liberoHistory:match.liberoHistory||[],
     rotationHome: match.rotationHome, rotationAway: match.rotationAway,
@@ -4604,7 +4639,7 @@ onTap(document.getElementById('editaction-done'), function(){
   applyEntryEffects(entry);
   closeEditActionModal();
   renderLive();
-  checkSetEnd();
+  if(!match._correctionMode)checkSetEnd();
   saveDB();
 });
 onTap(document.getElementById('editaction-delete'), function(){
@@ -4626,10 +4661,16 @@ onTap(document.getElementById('editaction-delete'), function(){
 /* live in-game hamburger menu (End Match / Complete Set) */
 var liveMenuDim = document.getElementById('livemenu-dim');
 var liveMenuSidebar = document.getElementById('livemenu-sidebar');
-function openLiveMenu(){ liveMenuDim.classList.add('show'); liveMenuSidebar.style.transform='translateX(0)'; }
+function openLiveMenu(){ document.getElementById('nav-finish-correction').style.display=match&&match._correctionMode?'block':'none';liveMenuDim.classList.add('show');liveMenuSidebar.style.transform='translateX(0)'; }
 function closeLiveMenu(){ liveMenuDim.classList.remove('show'); liveMenuSidebar.style.transform='translateX(-100%)'; }
 onTap(document.getElementById('btn-menu-live'), function(e){ e.stopPropagation && e.stopPropagation(); openLiveMenu(); });
 onTap(liveMenuDim, closeLiveMenu);onTap(document.getElementById('nav-libero-home'),function(){closeLiveMenu();clubOpenLibero('home');});onTap(document.getElementById('nav-libero-away'),function(){closeLiveMenu();clubOpenLibero('away');});onTap(document.getElementById('nav-live-center17'),function(){closeLiveMenu();if(match&&!match.completed){saveMatchToDB();v17sel.controlMatch=match.id;}openStudio('center17');});onTap(document.getElementById('nav-live-prob'),function(){closeLiveMenu();if(match&&!match.completed){saveMatchToDB();studioMatchId=match.id;openStudio('prob');}});
+onTap(document.getElementById('nav-finish-correction'),function(){
+  closeLiveMenu();if(!match||!match._correctionMode)return;
+  var h=match.curHome,a=match.curAway,r=normalizeMatchRules(match.rules);
+  if(!((h>=targetForSet(match)||a>=targetForSet(match))&&Math.abs(h-a)>=r.winBy)){toast('Сүүлийн сетийн оноо дуусгах нөхцөл хангахгүй байна. Зөв оноог бүртгэнэ үү.');return;}
+  customConfirm('Зассан үр дүн, статистикийг хадгалах уу?',function(){checkSetEnd();if(!match.completed)toast('Тоглолтыг дуусгаж чадсангүй. Оноог шалгана уу.');});
+});
 onTap(document.getElementById('nav-endmatch'), function(){
   closeLiveMenu();
   if(clubOfficial(match)){toast('Албан ёсны тоглолт сонгосон сетийн тоонд хүрэхэд автоматаар дуусна.');return;}customConfirm('Тоглолтыг дуусгах уу?', function(){ endMatch(); });
@@ -5016,9 +5057,53 @@ onTap(document.getElementById('btn-matchdetail-export'), function(){
     toast('Export: '+txt.split('\n')[0]);
   }
 });
+function matchCorrectionBlockReason(m){
+  var l=DB.leagues.find(function(x){return x.id===m.leagueId;});
+  if(l&&(l.format==='swiss'||l.swissPlayoffOf||l.licenseDivision)&&!suiteAdmin())return 'Энэ тэмцээний үр дүнг засахад Admin эрх шаардлагатай.';
+  if(swissLocked(m))return 'Дараагийн шат үүссэн тул энэ тоглолтыг засах боломжгүй.';
+  if(l&&l.pvpBracket&&l.pvpBracket.rounds){
+    var roundIndex=-1;
+    l.pvpBracket.rounds.forEach(function(round,i){if(round.some(function(f){return f.matchId===m.id;}))roundIndex=i;});
+    if(roundIndex>=0&&l.pvpBracket.rounds.slice(roundIndex+1).some(function(round){return round.some(function(f){return !!f.matchId;});}))return 'Дараагийн bracket шат эхэлсэн тул энэ тоглолтыг засах боломжгүй.';
+  }
+  if(l&&l.playoff){
+    var p=l.playoff, isSemi=(p.sf1&&p.sf1.matchId===m.id)||(p.sf2&&p.sf2.matchId===m.id);
+    if(isSemi&&((p.final&&p.final.matchId)||(p.thirdPlace&&p.thirdPlace.matchId)))return 'Плэйоффын дараагийн тоглолт эхэлсэн тул энэ үр дүн түгжигдсэн.';
+  }
+  return '';
+}
+function beginCompletedMatchCorrection(m){
+  var blocked=matchCorrectionBlockReason(m);
+  if(blocked){toast(blocked);return;}
+  if(!m.sets||!m.sets.length){toast('Сетийн бүртгэл олдсонгүй.');return;}
+  var lastSetIndex=m.sets.length;
+  var editable=(m.log||[]).some(function(e){return e.setIndex===lastSetIndex&&(e.kind==='stat'||e.kind==='manualpoint');});
+  if(!editable){toast('Сүүлийн сетэд засах үйлдлийн бичлэг алга байна.');return;}
+  customConfirm('Засварын горим нээх үү? Сүүлийн сетийн оноо болон үйлдлийн бичлэгүүдийг засаж болно. Засвар хадгалагдах хүртэл тоглолт үргэлжилж буй төлөвт харагдана.',function(){
+    var home=DB.teams.find(function(t){return t.id===m.homeTeamId;})||historicalTeam(m,'home');
+    var away=DB.teams.find(function(t){return t.id===m.awayTeamId;})||historicalTeam(m,'away');
+    var last=m.sets[m.sets.length-1];
+    match={
+      id:m.id,date:m.date,homeTeam:home,awayTeam:away,rules:normalizeMatchRules(m.rules),
+      sets:m.sets.slice(0,-1),curHome:Number(last.home)||0,curAway:Number(last.away)||0,setIndex:lastSetIndex,
+      tolHome:m.tolHome!==undefined?m.tolHome:normalizeMatchRules(m.rules).timeouts,
+      tolAway:m.tolAway!==undefined?m.tolAway:normalizeMatchRules(m.rules).timeouts,
+      libero:m.libero||{home:null,away:null},designatedLibero:m.designatedLibero||{home:null,away:null},liberoHistory:m.liberoHistory||[],
+      serve:m.serve||'home',log:m.log||[],statsHome:m.statsHome||{},statsAway:m.statsAway||{},completed:false,
+      rotationHome:m.rotationHome||[],rotationAway:m.rotationAway||[],subsHome:m.subsHome||0,subsAway:m.subsAway||0,
+      rosterPlan:m.rosterPlan||null,leagueId:m.leagueId||null,swissFixtureId:m.swissFixtureId||null,
+      leagueWeek:m.leagueWeek!==undefined?m.leagueWeek:null,mvpPlayerId:m.mvpPlayerId||null,mvpSide:m.mvpSide||null,
+      commentary:m.commentary||null,_correctionMode:true
+    };
+    document.getElementById('live-home-name').textContent='(H) '+home.name;
+    document.getElementById('live-away-name').textContent='(A) '+away.name;
+    renderLive();showScreen('screen-live');
+    toast('Засварын горим нээгдлээ · зөвхөн сүүлийн сетийн бичлэгүүдийг засна');
+  });
+}
 onTap(document.getElementById('btn-matchdetail-edit'), function(){
-  var m = currentDetailMatch;
-  if(m.completed){ toast('Дууссан тоглолтыг засах боломжгүй'); return; }
+  var m=currentDetailMatch;if(!m)return;
+  if(m.completed){beginCompletedMatchCorrection(m);return;}
   resumeMatch(m);
 });
 onTap(document.getElementById('btn-matchdetail-delete'), function(){
@@ -5037,6 +5122,7 @@ function resumeMatch(m){
     serve: m.serve||'home', log: m.log||[], statsHome: m.statsHome||{}, statsAway: m.statsAway||{}, completed:false,
     rotationHome: m.rotationHome||[], rotationAway: m.rotationAway||[],
     subsHome: m.subsHome||0, subsAway: m.subsAway||0,
+    _correctionMode:!!m.correctionMode,
     rosterPlan:m.rosterPlan||null,
     leagueId: m.leagueId||null, swissFixtureId:m.swissFixtureId||null, leagueWeek: (m.leagueWeek!==undefined?m.leagueWeek:null),
     mvpPlayerId: m.mvpPlayerId||null, mvpSide: m.mvpSide||null
