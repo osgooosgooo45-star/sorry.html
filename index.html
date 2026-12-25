@@ -4087,7 +4087,8 @@ function renderLineupLiberoPicker(team){
 function openLineupPlayerPicker(slotIdx){
   var team = lineupStage==='home' ? match.homeTeam : match.awayTeam;
   var sel = lineupStage==='home' ? lineupHomeSel : lineupAwaySel;
-  var active = team.players.filter(function(p){return p.status!=='Inactive'&&rosterAllowed(match,lineupStage,p.id)&&(!clubOfficial(match)||p.position!=='L');}).sort(function(a,b){return a.number-b.number;});
+  var reservedLiberoId=lineupStage==='home'?lineupLiberoHomeSel:lineupLiberoAwaySel;
+  var active = team.players.filter(function(p){return p.status!=='Inactive'&&rosterAllowed(match,lineupStage,p.id)&&p.id!==reservedLiberoId&&(!clubOfficial(match)||p.position!=='L');}).sort(function(a,b){return a.number-b.number;});
   var items = active.map(function(p){
     var used = sel.indexOf(p.id)>=0;
     return {num:p.number, label:(p.firstName?p.firstName[0]+'. ':'')+(p.lastName||('Player '+p.number))+' · '+clubPosition(p.position)+(used?'  ✓':''), player:p};
