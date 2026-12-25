@@ -5989,6 +5989,62 @@ async function openAdminDashboard(){
   act(actions,'Онлайн хадгалалт ба бүртгэл',openCloudDialog);
   act(actions,'Нийтийн лиг нийтлэх',function(){openStudio('public');});
   act(actions,'Хуанли ба хуваарь',function(){openStudio('calendar');});
+  var importCard=card(wrap,'Excel-ээс баг, тоглогч импортлох');
+  msg(importCard,'Бэлтгэсэн roster JSON файлыг сонгоно уу. Зураг, лого оруулахгүй; өмнөх тоглолт, лиг, статистик болон зураг хадгалагдана. Нэрээр давхардлыг шалгаж, хоосон тоглогчийн мөрийг боломжтой бол ашиглана.');
+  var rosterFile=se('input',undefined,'pro-input');rosterFile.type='file';rosterFile.accept='.json,application/json';importCard.appendChild(rosterFile);
+  act(importCard,'Баг, тоглогчдыг нэмэх',function(){
+    if(!suiteAdmin())return;
+    var file=rosterFile.files&&rosterFile.files[0];
+    if(!file){toast('JSON файл сонгоно уу');return;}
+    if(DB._rosterImportVersion==='tournament_stats_updated.xlsx-v1'){toast('Энэ roster өмнө нь импортлогдсон байна');return;}
+    if(!window.confirm('Одоогийн өгөгдлийн JSON нөөц татаж, Excel-ийн 18 багийн бүрэлдэхүүнийг нэмэх үү? Одоо байгаа тоглолт, лиг, зураг хадгалагдана.'))return;
+    exportAllData();
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var data=JSON.parse(String(reader.result||''));
+        if(data.format!=='scorebookplus-roster-import-v1'||!Array.isArray(data.teams))throw new Error('Файлын формат тохирохгүй байна');
+        var normName=function(v){return String(v||'').trim().toLocaleLowerCase();};
+        var addedTeams=0,addedPlayers=0,filledSlots=0;
+        data.teams.forEach(function(srcTeam){
+          if(!srcTeam||!srcTeam.name||!Array.isArray(srcTeam.players))return;
+          var team=DB.teams.find(function(t){return normName(t.name)===normName(srcTeam.name);});
+          if(!team){
+            team={id:uid(),name:String(srcTeam.name).trim(),players:[],color:TEAM_COLORS[DB.teams.length%TEAM_COLORS.length],mmr:0,mmrWins:0,mmrLosses:0,logo:null};
+            DB.teams.push(team);addedTeams++;
+          }
+          if(!Array.isArray(team.players))team.players=[];
+          srcTeam.players.forEach(function(src){
+            var full=normName(String(src.firstName||'')+' '+String(src.lastName||''));
+            if(!full.trim())return;
+            var player=team.players.find(function(p){return normName(String(p.firstName||'')+' '+String(p.lastName||''))===full;});
+            if(player)return;
+            player=team.players.find(function(p){return !String(p.firstName||'').trim()&&!String(p.lastName||'').trim()&&Number(p.number)===Number(src.number);});
+            if(player){
+              player.firstName=String(src.firstName||'');
+              player.lastName=String(src.lastName||'');
+              player.position=String(src.position||'OH');
+              player.status='Active';
+              if(player.photo===undefined)player.photo=null;
+              filledSlots++;
+            }else{
+              var wanted=Number(src.number)||1;
+              if(team.players.some(function(p){return Number(p.number)===wanted;})){
+                wanted=team.players.reduce(function(mx,p){return Math.max(mx,Number(p.number)||0);},0)+1;
+              }
+              team.players.push({id:uid(),number:wanted,firstName:String(src.firstName||''),lastName:String(src.lastName||''),year:'',position:String(src.position||'OH'),status:'Active',photo:null,heightCm:null,inactiveReason:null,inactiveNote:'',transferHistory:null});
+            }
+            addedPlayers++;
+          });
+        });
+        DB._rosterImportVersion='tournament_stats_updated.xlsx-v1';
+        saveDB();renderTeamsList();toast('Импорт амжилттай: '+addedTeams+' шинэ баг, '+addedPlayers+' тоглогч ('+filledSlots+' хоосон мөр ашиглав)');
+        rosterFile.value='';
+      }catch(e){toast('Импорт амжилтгүй: '+(e&&e.message?e.message:'Файлыг уншиж чадсангүй'));}
+    };
+    reader.onerror=function(){toast('Файлыг уншиж чадсангүй');};
+    reader.readAsText(file,'UTF-8');
+  });
   var access=card(wrap,'Хэрэглэгчийн эрх · зөвхөн харах');
   var mail=se('input',undefined,'pro-input');mail.type='email';mail.placeholder='Бүртгүүлсэн, баталгаажсан имэйл';access.appendChild(mail);
   var assignRole=selectStudio(access,'Эрх',[{id:'coach',label:'Coach · харах'},{id:'scorer',label:'Scorer · харах'},{id:'viewer',label:'Viewer · харах'}],'viewer',function(v){assignRole=v;});
