@@ -6034,6 +6034,16 @@ async function openAdminDashboard(){
               }
               team.players.push({id:uid(),number:wanted,firstName:String(src.firstName||''),lastName:String(src.lastName||''),year:'',position:String(src.position||'OH'),status:'Active',photo:null,heightCm:null,inactiveReason:null,inactiveNote:'',transferHistory:null});
             }
+            if(src.totals&&player){
+              if(!DB.playerTotals)DB.playerTotals={};
+              var prev=DB.playerTotals[player.id]||{};
+              DB.playerTotals[player.id]=Object.assign({kills:0,aces:0,blk:0,digs:0,atkE:0,totAtk:0,srvE:0,asst:0,asstE:0,mvpCount:0},prev,{
+                kills:Number(src.totals.kills)||0,
+                aces:Number(src.totals.aces)||0,
+                blk:Number(src.totals.blk)||0,
+                digs:Number(src.totals.digs)||0
+              });
+            }
             addedPlayers++;
           });
         });
