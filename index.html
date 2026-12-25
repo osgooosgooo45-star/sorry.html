@@ -4367,6 +4367,18 @@ document.querySelectorAll('#screen-live .btn[data-action]').forEach(function(btn
 });
 function teamForSide(side){ return side==='home'?match.homeTeam:match.awayTeam; }
 
+function clubEnsureLiberoForDig(side){
+  if(!match||match.completed||!normalizeMatchRules(match.rules).liberoEnabled||clubLibero(match)[side])return;
+  var team=teamForSide(side),rot=side==='home'?match.rotationHome:match.rotationAway;
+  if(!rot||!rot[4])return;
+  var preferredId=match.designatedLibero&&match.designatedLibero[side];
+  var libero=team.players.find(function(p){return p.id===preferredId&&p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id)&&!rot.includes(p.id);});
+  if(!libero)libero=team.players.find(function(p){return p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id)&&!rot.includes(p.id);});
+  if(!libero)return;
+  var last=(match.liberoHistory||[]).filter(function(e){return e.side===side&&e.set===match.setIndex;}).slice(-1)[0];
+  if(last&&last.operation==='OUT'&&last.score&&last.score[0]===match.curHome&&last.score[1]===match.curAway)return;
+  clubLiberoIn(side,libero,4);
+}
 function handleAction(side, action){
   if(action==='point'){ addPoint(side, 'Point'); return; }
   if(action==='timeout'){
@@ -4376,6 +4388,7 @@ function handleAction(side, action){
     renderLive();
     return;
   }
+  if(action==='dig')clubEnsureLiberoForDig(side);
   openPlayerPicker(side, action);
 }
 
