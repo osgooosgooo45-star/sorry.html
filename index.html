@@ -559,7 +559,7 @@
     <div class="lineup-sub">Байрлал бүр дээр дарж тоглогч сонгоно уу (P1 = Server)</div>
     <div id="lineup-ai-note" style="padding:0 16px 8px;display:none;"></div>
     <div class="club-net-label">ТОР · FRONT ROW</div><div class="lineup-grid" id="lineup-grid"></div><div class="club-net-label">АРЫН ШУГАМ · BACK ROW</div>
-    <p id="lineup-selection-status" class="lineup-selection-status" aria-live="polite"></p><div id="lineup-roster-plan" style="padding:0 12px 12px"></div>
+    <div id="lineup-libero-picker" style="padding:0 12px 10px"></div><p id="lineup-selection-status" class="lineup-selection-status" aria-live="polite"></p><div id="lineup-roster-plan" style="padding:0 12px 12px"></div>
     </div>
     <div class="lineup-footer">
       <div class="lineup-actions">
@@ -3747,7 +3747,7 @@ function beginMatch(homeId, awayId, leagueId, rules){
     homeTeam: home, awayTeam: away,
     sets: [], curHome:0, curAway:0, setIndex:1,
     tolHome:normalizeMatchRules(rules).timeouts, tolAway:normalizeMatchRules(rules).timeouts, serve:'home',libero:{home:null,away:null},liberoHistory:[],
-    rotationHome:[], rotationAway:[], subsHome:0, subsAway:0,
+    rotationHome:[], rotationAway:[], designatedLibero:{home:null,away:null}, subsHome:0, subsAway:0,
     log: [], statsHome:{}, statsAway:{}, completed:false,
     rosterPlan:{home:rosterNew(home),away:rosterNew(away)},
     leagueId: leagueId||null, leagueWeek: leagueWeek, swissFixtureId:swissPending&&swissPending.leagueId===leagueId?swissPending.id:null,
@@ -3976,7 +3976,7 @@ function saveMatchToDB(){
     statsHome: match.statsHome, statsAway: match.statsAway,
     completed: !!match.completed,
     curHome: match.curHome, curAway: match.curAway, setIndex: match.setIndex,
-    tolHome: match.tolHome, tolAway: match.tolAway, serve: match.serve,libero:match.libero||{home:null,away:null},liberoHistory:match.liberoHistory||[],
+    tolHome: match.tolHome, tolAway: match.tolAway, serve: match.serve,libero:match.libero||{home:null,away:null},designatedLibero:match.designatedLibero||{home:null,away:null},liberoHistory:match.liberoHistory||[],
     rotationHome: match.rotationHome, rotationAway: match.rotationAway,
     subsHome: match.subsHome, subsAway: match.subsAway,
     rosterPlan:match.rosterPlan||null,
@@ -4018,6 +4018,8 @@ function deleteMatch(matchId){
 var lineupStage = 'home';
 var lineupHomeSel = [null,null,null,null,null,null];
 var lineupAwaySel = [null,null,null,null,null,null];
+var lineupLiberoHomeSel = null;
+var lineupLiberoAwaySel = null;
 document.getElementById('btn-lineup-back').addEventListener('click',function(){if(lineupStage==='away'){lineupStage='home';renderLineupScreen();return;}if(match.setIndex>1||match.log.length){saveMatchToDB();renderSavedList();showScreen('screen-saved');return;}customConfirm('Гараа сонгохоо цуцлаад багуудаа засах уу?',function(){match=null;pendingPvpStage=null;pendingPlayoffStage=null;renderTeamsList();showScreen('screen-teams');});});
 function openLineupSetup(){
   lineupStage = 'home';
@@ -4025,6 +4027,10 @@ function openLineupSetup(){
   var awayPicks = clubCourtLineup(match.awayTeam,clubOfficial(match));
   lineupHomeSel = [0,1,2,3,4,5].map(function(i){ return homePicks[i] ? homePicks[i].id : null; });
   lineupAwaySel = [0,1,2,3,4,5].map(function(i){ return awayPicks[i] ? awayPicks[i].id : null; });
+  if(!match.designatedLibero)match.designatedLibero={home:null,away:null};
+  function availableLibero(team,side){var prev=match.designatedLibero[side];var eligible=team.players.filter(function(p){return p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id);});return eligible.some(function(p){return p.id===prev;})?prev:(eligible[0]?eligible[0].id:null);}
+  lineupLiberoHomeSel=availableLibero(match.homeTeam,'home');
+  lineupLiberoAwaySel=availableLibero(match.awayTeam,'away');
   renderLineupScreen();
   showScreen('screen-lineup');
 }
@@ -4046,8 +4052,37 @@ function renderLineupScreen(){
     grid.appendChild(slot);
   }
   rosterRender(team,sel);
-  var count=sel.filter(Boolean).length,problem=rosterProblem(match,lineupStage,sel)||clubLineupProblem(team,sel,clubOfficial(match));document.getElementById('lineup-selection-status').textContent=count+'/6 · '+(problem|| (clubOfficial(match)?'Гарааны байрлал зөв.':'Бэлтгэлийн горим'));document.getElementById('btn-lineup-next').disabled=!!problem;
+  renderLineupLiberoPicker(team);
+  var chosenLiberoId=lineupStage==='home'?lineupLiberoHomeSel:lineupLiberoAwaySel;
+  var chosenLibero=team.players.find(function(p){return p.id===chosenLiberoId&&p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,lineupStage,p.id);});
+  var requiresLibero=clubOfficial(match)&&normalizeMatchRules(match.rules).liberoEnabled;
+  var count=sel.filter(Boolean).length,problem=rosterProblem(match,lineupStage,sel)||clubLineupProblem(team,sel,clubOfficial(match))||(requiresLibero&&!chosenLibero?'Идэвхтэй L байрлалтай либеро сонгоно уу.':'');
+  document.getElementById('lineup-selection-status').textContent=count+'/6 + '+(chosenLibero?('L #'+chosenLibero.number+' '+displayName(chosenLibero)):'L сонгоогүй')+' · '+(problem|| (clubOfficial(match)?'Гарааны бүрэлдэхүүн зөв.':'Бэлтгэлийн горим'));
+  document.getElementById('btn-lineup-next').disabled=!!problem;
   document.getElementById('btn-lineup-next').textContent = lineupStage==='home' ? 'Дараах (Away) →' : (match.setIndex===1 ? 'Тоглолт эхлүүлэх' : 'Set '+match.setIndex+' эхлүүлэх');
+}
+function renderLineupLiberoPicker(team){
+  var side=lineupStage,wrap=document.getElementById('lineup-libero-picker');
+  if(!wrap)return;
+  wrap.replaceChildren();
+  if(!normalizeMatchRules(match.rules).liberoEnabled){wrap.style.display='none';return;}
+  wrap.style.display='block';
+  var id=side==='home'?lineupLiberoHomeSel:lineupLiberoAwaySel;
+  var p=team.players.find(function(x){return x.id===id&&x.position==='L'&&x.status!=='Inactive'&&rosterAllowed(match,side,x.id);});
+  var box=document.createElement('div');box.style.cssText='border:1px solid #b9c7d5;border-radius:12px;background:#f5f9ff;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;';
+  var info=document.createElement('div');info.style.cssText='min-width:0;flex:1';
+  var head=document.createElement('strong');head.textContent='7 ДАХЬ БҮРЭЛДЭХҮҮН · LIBERO (L)';head.style.cssText='display:block;font-size:14px;color:#173b5b';
+  var sub=document.createElement('small');sub.textContent=p?('#'+p.number+' '+displayName(p)+' · талбайн 6-д тооцохгүй, P5 арын байрлалд орно'):'Либеро сонгоогүй · roster дээр нэг тоглогчийн байрлалыг L болгоно уу';sub.style.cssText='display:block;margin-top:4px;color:#52677b;line-height:1.35';
+  info.append(head,sub);
+  var btn=document.createElement('button');btn.type='button';btn.className='pro-chip';btn.textContent=p?'Либеро солих':'Либеро сонгох';
+  onTap(btn,function(){
+    var pool=team.players.filter(function(x){return x.position==='L'&&x.status!=='Inactive'&&rosterAllowed(match,side,x.id)&&selForSide(side).indexOf(x.id)<0;});
+    var items=pool.map(function(x){return{num:x.number,label:displayName(x),player:x};});
+    items.unshift({label:'— Либеро сонгохгүй —',player:null});
+    openSheet(team.name+' · Либеро сонгох',items,function(it){if(side==='home')lineupLiberoHomeSel=it.player?it.player.id:null;else lineupLiberoAwaySel=it.player?it.player.id:null;renderLineupScreen();});
+  });
+  box.append(info,btn);wrap.appendChild(box);
+  function selForSide(s){return s==='home'?lineupHomeSel:lineupAwaySel;}
 }
 function openLineupPlayerPicker(slotIdx){
   var team = lineupStage==='home' ? match.homeTeam : match.awayTeam;
@@ -4217,12 +4252,17 @@ onTap(document.getElementById('btn-lineup-optimal-rotation'), function(){
 });
 onTap(document.getElementById('btn-lineup-next'), function(){
   var sel=lineupStage==='home'?lineupHomeSel:lineupAwaySel;var prob=rosterProblem(match,lineupStage,sel)||clubLineupProblem(lineupStage==='home'?match.homeTeam:match.awayTeam,sel,clubOfficial(match));if(prob){toast(prob);return;}
+  var selectedLibero=lineupStage==='home'?lineupLiberoHomeSel:lineupLiberoAwaySel;
+  if(clubOfficial(match)&&normalizeMatchRules(match.rules).liberoEnabled&&!selectedLibero){toast('L байрлалтай либерог 7 дахь бүрэлдэхүүнд сонгоно уу.');return;}
   if(lineupStage==='home'){ lineupStage='away'; renderLineupScreen(); document.querySelector('#screen-lineup .lineup-body').scrollTop=0; return; }
   var both=rosterProblem(match,'home',lineupHomeSel)||clubLineupProblem(match.homeTeam,lineupHomeSel,clubOfficial(match));if(both){lineupStage='home';renderLineupScreen();toast(both);return;}
+  if(clubOfficial(match)&&normalizeMatchRules(match.rules).liberoEnabled&&!lineupLiberoHomeSel){lineupStage='home';renderLineupScreen();toast('Home багийн L байрлалтай либерог сонгоно уу.');return;}
   match.rotationHome = lineupHomeSel.slice();
   match.rotationAway = lineupAwaySel.slice();
+  match.designatedLibero={home:lineupLiberoHomeSel||null,away:lineupLiberoAwaySel||null};
   rosterRecordSet(match,'home',lineupHomeSel);rosterRecordSet(match,'away',lineupAwaySel);
-  if(!suiteState().lineups[match.id])suiteState().lineups[match.id]={home:match.rotationHome.slice(),away:match.rotationAway.slice(),captured:new Date().toISOString()};
+  if(!suiteState().lineups[match.id])suiteState().lineups[match.id]={home:match.rotationHome.slice(),away:match.rotationAway.slice(),homeLibero:match.designatedLibero.home,awayLibero:match.designatedLibero.away,captured:new Date().toISOString()};
+  if(normalizeMatchRules(match.rules).liberoEnabled)['home','away'].forEach(function(side){var team=teamForSide(side),pid=match.designatedLibero[side],p=pid&&team.players.find(function(x){return x.id===pid;});if(p)clubLiberoIn(side,p,4);});
   renderLive();
   showScreen('screen-live');
 });
@@ -5306,7 +5346,10 @@ function clubOpenLibero(side){
   var l=clubLibero(match)[side];if(l){customConfirm('Либерог гаргаж үндсэн тоглогчийг буцаах уу?',function(){clubLiberoReturn(match,side,'Гараар сольсон');renderLive();});return;}
   var team=teamForSide(side),rot=side==='home'?match.rotationHome:match.rotationAway,lib=team.players.filter(function(p){return p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id)&&!rot.includes(p.id);});if(!lib.length){toast('L байрлалтай идэвхтэй тоглогч бүртгэнэ үү');return;}
   var spots=[0,4,5].filter(function(i){return rot[i]&&(i!==0||match.serve!==side);}).map(function(i){var pl=team.players.find(function(p){return p.id===rot[i];});return{label:'P'+(i+1)+' · '+(pl?'#'+pl.number+' '+displayName(pl):'—'),index:i};});if(!spots.length){toast('Солих арын шугамын тоглогч алга');return;}
-  openSheet('Либеро сонгох',lib.map(function(p){return{num:p.number,label:displayName(p),player:p};}),function(it){openSheet('Арын шугамын тоглогч',spots,function(s){clubLiberoIn(side,it.player,s.index);});});
+  function enterLibero(player){openSheet('Арын шугамын тоглогч',spots,function(s){clubLiberoIn(side,player,s.index);});}
+  var preferredId=match.designatedLibero&&match.designatedLibero[side];
+  var preferred=lib.find(function(p){return p.id===preferredId;});
+  if(preferred)enterLibero(preferred);else openSheet('Либеро сонгох',lib.map(function(p){return{num:p.number,label:displayName(p),player:p};}),function(it){enterLibero(it.player);});
 }
 function clubLiberoAfterRotate(side,rallyId){var l=clubLibero(match)[side];if(!l)return;var rot=side==='home'?match.rotationHome:match.rotationAway,idx=rot.indexOf(l.playerId);if(idx>=0&&(![0,4,5].includes(idx)||idx===0&&match.serve===side))clubLiberoReturn(match,side,'Rotation · үндсэн тоглогч буцав',rallyId);}
 function clubLiberoTab(w){var c=card(w,'Libero Tracker'),m=chooseMatch(c);if(!m)return;var h=m.liberoHistory||[];if(!h.length)msg(c,'Энэ тоглолтод либеро солилцоо тэмдэглэгдээгүй.');tableStudio(c,['Сет','Баг','Үйлдэл','Либеро','Үндсэн','Оноо','Шалтгаан'],h.map(function(e){var team=historicalTeam(m,e.side);function name(id){var p=team.players.find(function(x){return x.id===id;});return p?'#'+p.number+' '+displayName(p):'—';}return[e.set,team.name,e.operation,name(e.liberoId),name(e.replacedId),(e.score||[]).join(':'),e.reason||''];}));msg(c,'Тоглолтын Live цэсний Libero Home / Away товчоор сольж бүртгэнэ; ердийн сэлгээний тоонд орохгүй.');}
