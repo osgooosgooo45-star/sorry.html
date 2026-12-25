@@ -823,7 +823,7 @@
 </div>
 <button class="bigbtn" type="button" id="cloud-retry" style="width:100%;margin:8px 0;border:0;background:#14744f;display:none">Дахин синк хийх</button>
 <button class="bigbtn" type="button" id="cloud-conflict-backup" style="width:100%;margin:8px 0;border:0;background:#a35512;display:none">Синк хийгдээгүй JSON татах</button>
-<button class="bigbtn" type="button" id="cloud-logout" style="width:100%;margin:8px 0;border:0;background:#526072">Бүртгэлээс гарах</button>
+<button class="bigbtn" type="button" id="cloud-logout" style="width:100%;margin:8px 0;border:0;background:#526072">Өөр бүртгэлээр нэвтрэх / Гарах</button>
 </div>
 <p id="cloud-message" role="status" style="font-size:14px;white-space:pre-wrap;color:#364860"></p>
 <button type="button" id="auth-offline" style="display:block;width:100%;margin-top:15px;padding:12px;border:1px solid #b8cbd5;border-radius:10px;background:#fff;color:#285468;font-weight:700;font-size:14px">Нийтийн лиг үзэх</button><p style="font-size:12px;color:#617587;text-align:center;margin:12px 0 0">Засварлахын тулд Admin эрхтэй бүртгэлээр нэвтэрнэ. Төхөөрөмжийн өмнөх мэдээлэл устахгүй.</p></div></div></div>
@@ -5188,7 +5188,19 @@ async function cloudAuth(register){
     cloudEl('cloud-password').value='';
     if(result.error)throw result.error;
     if(!result.data.session){cloudMessage('Имэйл дээрх баталгаажуулах холбоосоор баталгаажуулаад энд буцаж нэвтэрнэ үү.');return;}
-    renderCloudAccount(result.data.user);cloudMessage('Нэвтэрсэн. Онлайн өгөгдлөө нээж байна…');loadSiteRole(result.data.user);success=true;
+    // When switching accounts without a full page reload, preserve the previous
+    // account's pending snapshot under its own user-scoped local key. Never copy
+    // that private data into the next account's workspace.
+    if(cloudUser&&cloudUser.id!==result.data.user.id){
+      if(cloudRunning)throw new Error('Өмнөх бүртгэлийн Sync хүсэлт үргэлжилж байна. Түр хүлээгээд бүртгэлээ солино уу.');
+      clearTimeout(cloudTimer);
+      try{persistRaw(DB,true);}catch(e){}
+      try{localStorage.removeItem(cloudMarker);}catch(e){}
+      cloudUser=null;cloudRevision=0;cloudBlocked=false;cloudConflictBackup=null;siteRole='member';
+      DB_KEY=localKey;
+      DB={teams:[],matches:[],playerTotals:{},leaderboardCutoff:8,leagues:[]};
+    }
+    renderCloudAccount(result.data.user);cloudMessage('Нэвтэрсэн. Онлайн өгөгдлийг шалгаж байна…');loadSiteRole(result.data.user);success=true;
   }catch(e){cloudMessage('Бүртгэл эсвэл нэвтрэлт амжилтгүй. Имэйл, нууц үг, баталгаажуулалт болон сүлжээг шалгана уу.');}
   finally{setCloudBusy(false);if(success)openWorkspace();}
 }
@@ -5236,7 +5248,16 @@ async function openWorkspace(){
   try{
     var user=await cloudAccount();if(!user)throw new Error('Дахин нэвтэрнэ үү.');
     if(cloudUser && cloudUser.id!==user.id)throw new Error('Эхлээд төхөөрөмжийн горим руу гарна уу.');
-    if(suiteRecovery)return;if(await suiteMFARequired()){await suiteMFAChallenge();return;}if(await loadSiteRole(user)!=='admin'){location.href='league.html';return;}
+    if(suiteRecovery)return;if(await suiteMFARequired()){await suiteMFAChallenge();return;}
+    var role=await loadSiteRole(user);
+    if(role!=='admin'){
+      cloudMessage(role==='coach'||role==='scorer'||role==='viewer'
+        ? 'Энэ бүртгэл '+role+' · зөвхөн нийтэд нийтэлсэн лиг, оноо, хуваарийг үзэх эрхтэй. Admin-ийн хувийн онлайн санг нээх эрхгүй.'
+        : 'Энэ бүртгэлд Admin эрх оноогоогүй байна. Нийтийн лигийг үзэж болно; хувийн ажлын санг зөвхөн Admin нээнэ.');
+      cloudEl('auth-offline').style.display='block';
+      cloudEl('auth-offline').textContent='Нийтийн лиг үзэх';
+      return;
+    }
     var row=await fetchWorkspace(user);
     if(!row){cloudEl('cloud-new').style.display='block';cloudMessage('Шинэ онлайн сан үүсгэх сонголтоо хийнэ үү.');return;}
     await activateCloud(user,row,await readAccountCache(user));
