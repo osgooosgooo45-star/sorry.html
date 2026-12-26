@@ -5515,10 +5515,9 @@ function clubLineupProblem(team,ids,strict){
   var list=ids.map(function(id){return team.players.find(function(p){return p.id===id&&p.status!=='Inactive';});});
   if(!strict)return '';
   if(list.length!==6||list.some(function(p){return !p;})||new Set(ids).size!==6)return '6 өөр идэвхтэй тоглогч сонгоно уу.';
-  if(new Set(list.map(function(p){return String(p.number);})).size!==6)return 'Гарааны тоглогчдын өмсгөлийн дугаар давхардсан байна.';var roles=list.map(function(p){return p.position;});
-  if(roles.includes('L'))return 'Либеро гарааны зургаанд орохгүй. Тоглолтын үед Libero Tracker-аар солино.';
-  if(![['S',1],['OPP',1],['OH',2],['MB',2]].every(function(x){return roles.filter(function(p){return p===x[0];}).length===x[1];}))return '5–1 бүрэлдэхүүн: 1 S, 1 OPP, 2 OH, 2 MB шаардлагатай.';
-  for(var i=0;i<3;i++){var a=roles[i],b=roles[i+3];if(!((a==='S'&&b==='OPP')||(a==='OPP'&&b==='S')||(a==='OH'&&b==='OH')||(a==='MB'&&b==='MB')))return 'S/OPP, хоёр OH, хоёр MB тус бүр P1/P4, P2/P5, P3/P6-ын эсрэг байрлалд байх ёстой.';}
+  if(new Set(list.map(function(p){return String(p.number);})).size!==6)return 'Гарааны тоглогчдын өмсгөлийн дугаар давхардсан байна.';
+  if(list.some(function(p){return p.position==='L';}))return 'Либеро гарааны зургаанд орохгүй. Тоглолтын үед 7 дахь тоглогчоор сонгоно.';
+  // Flexible lineup: no fixed OH / OPP / MB / S counts or opposite-position pairing.
   return '';
 }
 function clubCourtLineup(team,strict){
