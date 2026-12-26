@@ -5361,26 +5361,39 @@ async function readAccountCache(user){
   }
   return disk && (!local || Number(disk._savedAt)>=Number(local._savedAt))?disk:local;
 }
+function preserveCloudConflict(user,cached){
+  if(!cached)return;
+  cloudConflictBackup=cached;
+  cloudEl('cloud-conflict-backup').style.display='block';
+  var key=localKey+':conflict:'+user.id;
+  try{
+    var raw=JSON.stringify(cached);
+    try{localStorage.setItem(key,raw);}catch(e){}
+    if(diskDB){
+      var tx=diskDB.transaction('snapshots','readwrite');
+      tx.objectStore('snapshots').put(raw,key);
+    }
+  }catch(e){}
+}
 function activateCloud(user,row,cached){
   var serverRevision=Number(row.revision);
-  if(cached && cached._cloudDirty && Number(cached._cloudRevision)!==serverRevision){
-    cloudConflictBackup=cached;
-    cloudEl('cloud-conflict-backup').style.display='block';
-    throw new Error('Өөр төхөөрөмжөөс мэдээлэл өөрчлөгджээ. Синк хийгдээгүй JSON татах товчоор нөөцөө авна уу. Автоматаар дарж бичээгүй.');
-  }
+  var hasConflict=!!(cached && cached._cloudDirty && Number(cached._cloudRevision)!==serverRevision);
+  if(hasConflict)preserveCloudConflict(user,cached);
   cloudUser=user; cloudRevision=serverRevision;cloudBlocked=false;siteRole='member';cloudEl('nav-admin').style.display='none';loadSiteRole(user);
-  cloudConflictBackup=null;cloudEl('cloud-conflict-backup').style.display='none';
+  if(!hasConflict){cloudConflictBackup=null;cloudEl('cloud-conflict-backup').style.display='none';}
   try{localStorage.setItem(cloudMarker,user.id);}catch(e){}
   DB_KEY=localKey+':'+user.id;
-  DB=checkedPayload(cached && cached._cloudDirty ? cached : row.payload);
+  // Always open the current server copy. A conflicting device snapshot is kept
+  // separately as a recovery backup and is never silently uploaded over it.
+  DB=checkedPayload(row.payload);
   DB._cloudRevision=cloudRevision;
-  DB._cloudDirty=!!(cached && cached._cloudDirty);
+  DB._cloudDirty=false;
   persistRaw(DB,true);
   match=null;document.getElementById('app').inert=false;renderLeaguesList();showScreen('screen-leagues');
   cloudEl('cloud-dialog').style.display='none';
-  cloudStatus(DB._cloudDirty?'☁️ Синк хүлээгдэж байна':'☁️ Онлайн сан холбогдсон');
-  if(DB._cloudDirty)scheduleCloudSave();
-  toast('Онлайн сан нээгдлээ');
+  cloudStatus('☁️ Онлайн сан холбогдсон'+(hasConflict?' · зөрүүтэй төхөөрөмжийн нөөц тусад нь хадгалсан':''));
+  if(hasConflict)toast('Онлайн сан нээгдлээ. Өмнөх төхөөрөмжийн мэдээллийн нөөц хадгалагдсан.');
+  else toast('Онлайн сан нээгдлээ');
 }
 async function openWorkspace(){
   if(cloudBusy)return;
@@ -6217,6 +6230,9 @@ async function openAdminDashboard(){
   act(actions,'Тоглолт удирдах',function(){renderSavedList();showScreen('screen-saved');});
   act(actions,'Лиг, тэмцээн удирдах',function(){renderLeaguesList();showScreen('screen-leagues');});
   act(actions,'Бүх өгөгдлийг JSON файлаар нөөцлөх',exportAllData);
+  if(cloudConflictBackup)act(actions,'Өмнөх төхөөрөмжийн синк хийгдээгүй нөөц JSON татах',function(){
+    downloadBlob(new Blob([JSON.stringify(cloudConflictBackup,null,2)],{type:'application/json'}),'scorebook-unsynced-device-backup.json');
+  });
   act(actions,'Онлайн хадгалалт ба бүртгэл',openCloudDialog);
   act(actions,'Нийтийн лиг нийтлэх',function(){openStudio('public');});
   act(actions,'Хуанли ба хуваарь',function(){openStudio('calendar');});
