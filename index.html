@@ -5375,6 +5375,17 @@ function preserveCloudConflict(user,cached){
     }
   }catch(e){}
 }
+async function readCloudConflictBackup(user){
+  var key=localKey+':conflict:'+user.id, local=null, disk=null;
+  try{local=parseSnapshot(localStorage.getItem(key));}catch(e){}
+  if(diskDB){
+    try{disk=await new Promise(function(resolve){
+      var tx=diskDB.transaction('snapshots','readonly'),req=tx.objectStore('snapshots').get(key);
+      req.onsuccess=function(){resolve(parseSnapshot(req.result));};req.onerror=tx.onabort=function(){resolve(null);};
+    });}catch(e){}
+  }
+  return disk||local;
+}
 function activateCloud(user,row,cached){
   var serverRevision=Number(row.revision);
   var hasConflict=!!(cached && cached._cloudDirty && Number(cached._cloudRevision)!==serverRevision);
@@ -5414,7 +5425,7 @@ async function openWorkspace(){
     }
     var row=await fetchWorkspace(user);
     if(!row){cloudEl('cloud-new').style.display='block';cloudMessage('Шинэ онлайн сан үүсгэх сонголтоо хийнэ үү.');return;}
-    await activateCloud(user,row,await readAccountCache(user));
+    cloudConflictBackup=await readCloudConflictBackup(user);\n    await activateCloud(user,row,await readAccountCache(user));
   }catch(e){cloudMessage(e.message||'Онлайн өгөгдөл нээж чадсангүй.');}
   finally{setCloudBusy(false);}
 }
@@ -6323,7 +6334,7 @@ async function restoreCloudOnStart(){
       (async function(){var user=await cloudAccount();if(!user || user.id!==marker)return null;if(suiteRecovery)return null;if(await suiteMFARequired()){await suiteMFAChallenge();return null;}if(await loadSiteRole(user)!=='admin'){location.href='league.html';return null;}var row=await fetchWorkspace(user);if(!row)return null;return {user:user,row:row,cache:await readAccountCache(user)};})(),
       new Promise(function(resolve){timer=setTimeout(function(){resolve(null);},8000);})
     ]).finally(function(){clearTimeout(timer);});
-    if(state){activateCloud(state.user,state.row,state.cache);}
+    if(state){cloudConflictBackup=await readCloudConflictBackup(state.user);activateCloud(state.user,state.row,state.cache);}
     else cloudStatus('☁️ Онлайн сангаа дахин нээнэ үү · төхөөрөмжийн горим');
   }catch(e){
     cloudStatus('⚠️ Онлайн сан нээгдээгүй · төхөөрөмжийн горим');
