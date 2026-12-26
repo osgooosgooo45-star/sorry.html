@@ -3822,7 +3822,61 @@ function renderLog(){
     }
   });
 }
-function renderLive(){ renderClock(); renderRotation(); renderTol(); renderLog(); clubLiveLabels(); autosaveMatchProgress(); }
+function renderLive(){ renderClock(); ensureScoreCorrectionControls(); renderRotation(); renderTol(); renderLog(); clubLiveLabels(); autosaveMatchProgress(); }
+function ensureScoreCorrectionControls(){
+  var live=document.getElementById('screen-live'),rotation=document.getElementById('rotationrow');
+  if(!live||!rotation)return;
+  var bar=document.getElementById('score-correction-bar');
+  if(!bar){
+    bar=document.createElement('div');bar.id='score-correction-bar';
+    bar.style.cssText='display:flex;gap:8px;justify-content:center;padding:6px 10px;background:#101010;';
+    var undo=document.createElement('button');undo.type='button';undo.textContent='↶ СҮҮЛИЙН ОНОО БУЦААХ';
+    undo.style.cssText='flex:1;max-width:260px;padding:10px 8px;border:0;border-radius:9px;background:#d94b45;color:#fff;font-weight:800;font-size:12px;';
+    undo.addEventListener('click',undoLastPoint);
+    var edit=document.createElement('button');edit.type='button';edit.textContent='✎ ОНОО ЗАСАХ';
+    edit.style.cssText='flex:1;max-width:180px;padding:10px 8px;border:0;border-radius:9px;background:#3478F6;color:#fff;font-weight:800;font-size:12px;';
+    edit.addEventListener('click',editCurrentScore);
+    bar.appendChild(undo);bar.appendChild(edit);
+  }
+  if(bar.parentNode!==live||bar.nextSibling!==rotation)live.insertBefore(bar,rotation);
+}
+function undoLastPoint(){
+  if(!match||match.completed){toast('Зөвхөн үргэлжилж буй тоглолтын оноог буцаана.');return;}
+  var idx=-1;
+  for(var i=match.log.length-1;i>=0;i--){if(match.log[i].setIndex===match.setIndex&&(match.log[i].pointSide==='home'||match.log[i].pointSide==='away')){idx=i;break;}}
+  if(idx<0){toast('Буцаах оноо алга байна.');return;}
+  var entry=match.log[idx];
+  customConfirm('Сүүлийн оноог буцаах уу?',function(){
+    reverseEntryEffects(entry);
+    if(entry.rotationHomeBefore)match.rotationHome=entry.rotationHomeBefore.slice();
+    if(entry.rotationAwayBefore)match.rotationAway=entry.rotationAwayBefore.slice();
+    if(entry.serveBefore!==undefined)match.serve=entry.serveBefore;
+    match.log.splice(idx,1);
+    match.liberoHistory=(match.liberoHistory||[]).filter(function(e){return e.rallyId!==entry.id;});
+    if(!match.libero)match.libero={home:null,away:null};
+    ['home','away'].forEach(function(side){
+      var last=(match.liberoHistory||[]).filter(function(e){return e.side===side&&e.set===match.setIndex;}).slice(-1)[0];
+      match.libero[side]=last&&last.operation==='IN'?{playerId:last.liberoId,replacedId:last.replacedId}:null;
+    });
+    renderLive();toast('Сүүлийн оноог буцаалаа.');
+  });
+}
+function editCurrentScore(){
+  if(!match||match.completed){toast('Зөвхөн үргэлжилж буй сетийн оноог засна.');return;}
+  customPrompt('Home багийн шинэ оноо:',String(match.curHome),function(hv){
+    var h=Number(hv);
+    if(!Number.isInteger(h)||h<0||h>99){toast('0–99 хооронд бүхэл тоо оруулна уу.');return;}
+    customPrompt('Away багийн шинэ оноо:',String(match.curAway),function(av){
+      var a=Number(av);
+      if(!Number.isInteger(a)||a<0||a>99){toast('0–99 хооронд бүхэл тоо оруулна уу.');return;}
+      match.curHome=h;match.curAway=a;
+      match.log.push({id:uid(),setIndex:match.setIndex,kind:'system',text:'Оноог гараар засав: '+h+' : '+a});
+      renderLive();
+      if((h>=targetForSet(match)||a>=targetForSet(match))&&Math.abs(h-a)>=normalizeMatchRules(match.rules).winBy)checkSetEnd();
+      toast('Оноо шинэчлэгдлээ.');
+    });
+  });
+}
 function clubLiveLabels(){if(!match||!match.homeTeam||!match.awayTeam)return;['home','away'].forEach(function(side){var team=side==='home'?match.homeTeam:match.awayTeam,el=document.getElementById('live-'+side+'-name');if(!el)return;el.replaceChildren();var img=clubLogo(team.logo);if(img){var i=document.createElement('img');i.src=img;i.alt='';i.style.cssText='width:24px;height:24px;object-fit:contain;vertical-align:middle;margin-right:4px';el.appendChild(i);}el.appendChild(document.createTextNode((side==='home'?'(H) ':'(A) ')+team.name));});}
 function autosaveMatchProgress(){
   if(!match || match.completed) return;
@@ -3841,6 +3895,7 @@ function applyEntryEffects(entry){
     var sideOut = match.serve && match.serve!==entry.pointSide;
     match.serve = entry.pointSide;
     if(sideOut){rotateTeam(entry.pointSide);clubLiberoAfterRotate(entry.pointSide,entry.id);}
+    clubAutoLiberoAfterRally('home',entry.id);clubAutoLiberoAfterRally('away',entry.id);
   }
   if(entry.statDelta && entry.playerId){
     rosterUsed(match,entry.side,entry.playerId);
@@ -5459,7 +5514,7 @@ function clubLiberoIn(side,player,slot){
   if(!match||match.completed||!normalizeMatchRules(match.rules).liberoEnabled)return;var rot=side==='home'?match.rotationHome:match.rotationAway,team=teamForSide(side),l=clubLibero(match);
   if(l[side]||!player||player.position!=='L'||player.status==='Inactive'||!rosterAllowed(match,side,player.id)||rot.includes(player.id)||![0,4,5].includes(slot)||slot===0&&match.serve===side||!rot[slot]){toast('Либеро зөвхөн арын шугамд, сервис хийхгүй үед орно.');return;}
   var previous=(match.liberoHistory||[]).filter(function(e){return e.side===side&&e.set===match.setIndex;}).slice(-1)[0];if(previous&&previous.operation==='OUT'&&previous.score[0]===match.curHome&&previous.score[1]===match.curAway){toast('Либеро дахин орохын өмнө нэг rally дуусах ёстой');return;}
-  var original=team.players.find(function(p){return p.id===rot[slot];});if(!original||original.position==='L'){toast('Үндсэн тоглогч сонгоно уу');return;}
+  var original=team.players.find(function(p){return p.id===rot[slot];});if(!original||original.position!=='MB'){toast('Либеро зөвхөн Middle Blocker (MB)-ийг орлоно.');return;}
   l[side]={playerId:player.id,replacedId:original.id};rot[slot]=player.id;rosterUsed(match,side,player.id);clubLiberoLog(match,side,'IN',l[side],'P'+(slot+1));renderLive();
 }
 function clubOpenLibero(side){
@@ -5473,6 +5528,18 @@ function clubOpenLibero(side){
   if(preferred)enterLibero(preferred);else openSheet('Либеро сонгох',lib.map(function(p){return{num:p.number,label:displayName(p),player:p};}),function(it){enterLibero(it.player);});
 }
 function clubLiberoAfterRotate(side,rallyId){var l=clubLibero(match)[side];if(!l)return;var rot=side==='home'?match.rotationHome:match.rotationAway,idx=rot.indexOf(l.playerId);if(idx>=0&&(![0,4,5].includes(idx)||idx===0&&match.serve===side))clubLiberoReturn(match,side,'Rotation · үндсэн тоглогч буцав',rallyId);}
+function clubAutoLiberoAfterRally(side,rallyId){
+  if(!match||match.completed||!normalizeMatchRules(match.rules).liberoEnabled||match.serve===side||clubLibero(match)[side])return;
+  var rot=side==='home'?match.rotationHome:match.rotationAway,team=teamForSide(side);
+  if(!rot||!team)return;
+  var slot=[0,4,5].find(function(i){if(!rot[i]||(i===0&&match.serve===side))return false;var p=team.players.find(function(x){return x.id===rot[i];});return p&&p.position==='MB';});
+  if(slot===undefined)return;
+  var preferredId=match.designatedLibero&&match.designatedLibero[side];
+  var libero=team.players.find(function(p){return p.id===preferredId&&p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id)&&!rot.includes(p.id);});
+  if(!libero)libero=team.players.find(function(p){return p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id)&&!rot.includes(p.id);});
+  if(!libero)return;
+  clubLiberoIn(side,libero,slot);
+}
 function clubLiberoTab(w){var c=card(w,'Libero Tracker'),m=chooseMatch(c);if(!m)return;var h=m.liberoHistory||[];if(!h.length)msg(c,'Энэ тоглолтод либеро солилцоо тэмдэглэгдээгүй.');tableStudio(c,['Сет','Баг','Үйлдэл','Либеро','Үндсэн','Оноо','Шалтгаан'],h.map(function(e){var team=historicalTeam(m,e.side);function name(id){var p=team.players.find(function(x){return x.id===id;});return p?'#'+p.number+' '+displayName(p):'—';}return[e.set,team.name,e.operation,name(e.liberoId),name(e.replacedId),(e.score||[]).join(':'),e.reason||''];}));msg(c,'Тоглолтын Live цэсний Libero Home / Away товчоор сольж бүртгэнэ; ердийн сэлгээний тоонд орохгүй.');}
 function clubRallyFrames(m){var states={},frames=[];(m.log||[]).forEach(function(e){var set=Number(e.setIndex)||1,v=states[set]||(states[set]=[0,0]);if(e.pointSide==='home'||e.pointSide==='away'){v[e.pointSide==='home'?0:1]++;frames.push({set:set,score:v.slice(),side:e.pointSide,event:e.detailText||e.text||'Point',home:e.rotationHomeBefore||[],away:e.rotationAwayBefore||[]});}});return frames;}
 function clubReplay(w){var c=card(w,'Rally Replay'),m=chooseMatch(c);if(!m)return;var frames=clubRallyFrames(m);if(!frames.length){msg(c,'Rally log байхгүй.');return;}var i=0,box=se('div');c.appendChild(box);var slider=se('input');slider.type='range';slider.min=1;slider.max=frames.length;slider.value=1;slider.style.width='100%';c.appendChild(slider);function draw(){var f=frames[i];box.replaceChildren();kpis(box,[[m.homeTeamName,f.score[0]],[m.awayTeamName,f.score[1]],['Set',f.set]]);msg(box,'Rally '+(i+1)+' / '+frames.length+' · '+f.event);['home','away'].forEach(function(side){if(f[side].length){var ro=historicalTeam(m,side).players;msg(box,m[side+'TeamName']+' · rally өмнөх байрлал: '+f[side].map(function(id,j){var p=ro.find(function(x){return x.id===id;});return 'P'+(j+1)+' #'+(p?p.number:'—');}).join(' · '));}});slider.value=i+1;}slider.oninput=function(){i=Number(slider.value)-1;draw();};act(c,'← Өмнөх',function(){i=Math.max(0,i-1);draw();});act(c,'Дараах →',function(){i=Math.min(frames.length-1,i+1);draw();});draw();msg(c,'Оноо бүрийн хадгалсан log-ийг сэргээж харуулна. Видео бичлэг биш; хуучин бүртгэлд rotation мэдээлэл байхгүй байж болно.');}
