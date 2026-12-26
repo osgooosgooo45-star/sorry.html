@@ -6240,6 +6240,14 @@ async function openAdminDashboard(){
   act(actions,'Баг, тоглогч удирдах',function(){renderTeamsList();showScreen('screen-teams');});
   act(actions,'Шилжилт удирдах',function(){openStudio('transfers');});
   act(actions,'Тоглолт удирдах',function(){renderSavedList();showScreen('screen-saved');});
+  var pendingMatches=DB.matches.filter(function(m){return m.completed&&m.approval==='pending';}).sort(function(a,b){return new Date(b.date)-new Date(a.date);});
+  var verifyQueue=card(wrap,'Дууссан тоглолтын баталгаажуулалт');
+  msg(verifyQueue,pendingMatches.length?'Баталгаажуулах шаардлагатай '+pendingMatches.length+' тоглолт байна. Үр дүн, сетийн оноог шалгаад батална уу.':'Баталгаажуулах хүлээгдэж буй тоглолт алга.');
+  pendingMatches.forEach(function(m){
+    var item=card(verifyQueue,m.homeTeamName+' — '+m.awayTeamName);
+    msg(item,'Эцсийн үр дүн: '+m.homeSets+':'+m.awaySets+' · '+(m.sets||[]).map(function(x,i){return 'S'+(i+1)+' '+x.home+':'+x.away;}).join(' / '));
+    act(item,'Үр дүнг шалгаж баталгаажуулах',function(){if(!suiteAdmin())return;studioMatchId=m.id;openStudio('officials');});
+  });
   act(actions,'Лиг, тэмцээн удирдах',function(){renderLeaguesList();showScreen('screen-leagues');});
   act(actions,'Бүх өгөгдлийг JSON файлаар нөөцлөх',exportAllData);
   if(cloudConflictBackup)act(actions,'Өмнөх төхөөрөмжийн синк хийгдээгүй нөөц JSON татах',function(){
