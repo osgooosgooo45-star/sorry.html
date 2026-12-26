@@ -5425,7 +5425,8 @@ async function openWorkspace(){
     }
     var row=await fetchWorkspace(user);
     if(!row){cloudEl('cloud-new').style.display='block';cloudMessage('Шинэ онлайн сан үүсгэх сонголтоо хийнэ үү.');return;}
-    cloudConflictBackup=await readCloudConflictBackup(user);\n    await activateCloud(user,row,await readAccountCache(user));
+    cloudConflictBackup=await readCloudConflictBackup(user);
+    await activateCloud(user,row,await readAccountCache(user));
   }catch(e){cloudMessage(e.message||'Онлайн өгөгдөл нээж чадсангүй.');}
   finally{setCloudBusy(false);}
 }
