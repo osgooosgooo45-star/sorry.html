@@ -4162,7 +4162,7 @@ function renderLineupLiberoPicker(team){
   var box=document.createElement('div');box.style.cssText='border:1px solid #b9c7d5;border-radius:12px;background:#f5f9ff;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;';
   var info=document.createElement('div');info.style.cssText='min-width:0;flex:1';
   var head=document.createElement('strong');head.textContent='7 ДАХЬ БҮРЭЛДЭХҮҮН · LIBERO (L)';head.style.cssText='display:block;font-size:14px;color:#173b5b';
-  var sub=document.createElement('small');sub.textContent=p?('#'+p.number+' '+displayName(p)+' · талбайн 6-д тооцохгүй, P5 арын байрлалд орно'):'Либеро сонгоогүй · roster дээр нэг тоглогчийн байрлалыг L болгоно уу';sub.style.cssText='display:block;margin-top:4px;color:#52677b;line-height:1.35';
+  var sub=document.createElement('small');sub.textContent=p?('#'+p.number+' '+displayName(p)+' · талбайн 6-д тооцохгүй, Middle Blocker арын байрлалд орно'):'Либеро сонгоогүй · roster дээр нэг тоглогчийн байрлалыг L болгоно уу';sub.style.cssText='display:block;margin-top:4px;color:#52677b;line-height:1.35';
   info.append(head,sub);
   var btn=document.createElement('button');btn.type='button';btn.className='pro-chip';btn.textContent=p?'Либеро солих':'Либеро сонгох';
   onTap(btn,function(){
@@ -4353,7 +4353,7 @@ onTap(document.getElementById('btn-lineup-next'), function(){
   match.designatedLibero={home:lineupLiberoHomeSel||null,away:lineupLiberoAwaySel||null};
   rosterRecordSet(match,'home',lineupHomeSel);rosterRecordSet(match,'away',lineupAwaySel);
   if(!suiteState().lineups[match.id])suiteState().lineups[match.id]={home:match.rotationHome.slice(),away:match.rotationAway.slice(),homeLibero:match.designatedLibero.home,awayLibero:match.designatedLibero.away,captured:new Date().toISOString()};
-  if(normalizeMatchRules(match.rules).liberoEnabled)['home','away'].forEach(function(side){var team=teamForSide(side),pid=match.designatedLibero[side],p=pid&&team.players.find(function(x){return x.id===pid;});if(p)clubLiberoIn(side,p,4);});
+  if(normalizeMatchRules(match.rules).liberoEnabled)['home','away'].forEach(function(side){var team=teamForSide(side),pid=match.designatedLibero[side],p=pid&&team.players.find(function(x){return x.id===pid;});if(p)clubLiberoIn(side,p,5);});
   renderLive();
   showScreen('screen-live');
 });
@@ -4460,14 +4460,14 @@ function teamForSide(side){ return side==='home'?match.homeTeam:match.awayTeam; 
 function clubEnsureLiberoForDig(side){
   if(!match||match.completed||!normalizeMatchRules(match.rules).liberoEnabled||clubLibero(match)[side])return;
   var team=teamForSide(side),rot=side==='home'?match.rotationHome:match.rotationAway;
-  if(!rot||!rot[4])return;
+  if(!rot)return;
   var preferredId=match.designatedLibero&&match.designatedLibero[side];
   var libero=team.players.find(function(p){return p.id===preferredId&&p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id)&&!rot.includes(p.id);});
   if(!libero)libero=team.players.find(function(p){return p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id)&&!rot.includes(p.id);});
   if(!libero)return;
   var last=(match.liberoHistory||[]).filter(function(e){return e.side===side&&e.set===match.setIndex;}).slice(-1)[0];
   if(last&&last.operation==='OUT'&&last.score&&last.score[0]===match.curHome&&last.score[1]===match.curAway)return;
-  clubLiberoIn(side,libero,4);
+  var slot=[0,4,5].find(function(i){if(!rot[i]||(i===0&&match.serve===side))return false;var p=team.players.find(function(x){return x.id===rot[i];});return p&&p.position==='MB';});if(slot===undefined)return;clubLiberoIn(side,libero,slot);
 }
 function handleAction(side, action){
   if(action==='point'){ addPoint(side, 'Point'); return; }
@@ -5510,18 +5510,18 @@ function clubLiberoLog(m,side,operation,record,reason,rallyId){
 function clubLiberoReturn(m,side,reason,rallyId){
   var l=clubLibero(m)[side];if(!l)return;var rot=side==='home'?m.rotationHome:m.rotationAway,idx=rot.indexOf(l.playerId);if(idx<0)return;rot[idx]=l.replacedId;clubLiberoLog(m,side,'OUT',l,reason,rallyId);m.libero[side]=null;
 }
-function clubLiberoIn(side,player,slot){
+function clubLiberoIn(side,player,slot,rallyId){
   if(!match||match.completed||!normalizeMatchRules(match.rules).liberoEnabled)return;var rot=side==='home'?match.rotationHome:match.rotationAway,team=teamForSide(side),l=clubLibero(match);
   if(l[side]||!player||player.position!=='L'||player.status==='Inactive'||!rosterAllowed(match,side,player.id)||rot.includes(player.id)||![0,4,5].includes(slot)||slot===0&&match.serve===side||!rot[slot]){toast('Либеро зөвхөн арын шугамд, сервис хийхгүй үед орно.');return;}
   var previous=(match.liberoHistory||[]).filter(function(e){return e.side===side&&e.set===match.setIndex;}).slice(-1)[0];if(previous&&previous.operation==='OUT'&&previous.score[0]===match.curHome&&previous.score[1]===match.curAway){toast('Либеро дахин орохын өмнө нэг rally дуусах ёстой');return;}
   var original=team.players.find(function(p){return p.id===rot[slot];});if(!original||original.position!=='MB'){toast('Либеро зөвхөн Middle Blocker (MB)-ийг орлоно.');return;}
-  l[side]={playerId:player.id,replacedId:original.id};rot[slot]=player.id;rosterUsed(match,side,player.id);clubLiberoLog(match,side,'IN',l[side],'P'+(slot+1));renderLive();
+  l[side]={playerId:player.id,replacedId:original.id};rot[slot]=player.id;rosterUsed(match,side,player.id);clubLiberoLog(match,side,'IN',l[side],'P'+(slot+1),rallyId);renderLive();
 }
 function clubOpenLibero(side){
   if(!match||match.completed)return;if(!normalizeMatchRules(match.rules).liberoEnabled){toast('Энэ тоглолтод либеро солилцоо идэвхгүй');return;}
   var l=clubLibero(match)[side];if(l){customConfirm('Либерог гаргаж үндсэн тоглогчийг буцаах уу?',function(){clubLiberoReturn(match,side,'Гараар сольсон');renderLive();});return;}
   var team=teamForSide(side),rot=side==='home'?match.rotationHome:match.rotationAway,lib=team.players.filter(function(p){return p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id)&&!rot.includes(p.id);});if(!lib.length){toast('L байрлалтай идэвхтэй тоглогч бүртгэнэ үү');return;}
-  var spots=[0,4,5].filter(function(i){return rot[i]&&(i!==0||match.serve!==side);}).map(function(i){var pl=team.players.find(function(p){return p.id===rot[i];});return{label:'P'+(i+1)+' · '+(pl?'#'+pl.number+' '+displayName(pl):'—'),index:i};});if(!spots.length){toast('Солих арын шугамын тоглогч алга');return;}
+  var spots=[0,4,5].filter(function(i){if(!rot[i]||(i===0&&match.serve===side))return false;var pl=team.players.find(function(p){return p.id===rot[i];});return pl&&pl.position==='MB';}).map(function(i){var pl=team.players.find(function(p){return p.id===rot[i];});return{label:'P'+(i+1)+' · MB · '+(pl?'#'+pl.number+' '+displayName(pl):'—'),index:i};});if(!spots.length){toast('Солих арын шугамын тоглогч алга');return;}
   function enterLibero(player){openSheet('Арын шугамын тоглогч',spots,function(s){clubLiberoIn(side,player,s.index);});}
   var preferredId=match.designatedLibero&&match.designatedLibero[side];
   var preferred=lib.find(function(p){return p.id===preferredId;});
@@ -5538,7 +5538,7 @@ function clubAutoLiberoAfterRally(side,rallyId){
   var libero=team.players.find(function(p){return p.id===preferredId&&p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id)&&!rot.includes(p.id);});
   if(!libero)libero=team.players.find(function(p){return p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id)&&!rot.includes(p.id);});
   if(!libero)return;
-  clubLiberoIn(side,libero,slot);
+  clubLiberoIn(side,libero,slot,rallyId);
 }
 function clubLiberoTab(w){var c=card(w,'Libero Tracker'),m=chooseMatch(c);if(!m)return;var h=m.liberoHistory||[];if(!h.length)msg(c,'Энэ тоглолтод либеро солилцоо тэмдэглэгдээгүй.');tableStudio(c,['Сет','Баг','Үйлдэл','Либеро','Үндсэн','Оноо','Шалтгаан'],h.map(function(e){var team=historicalTeam(m,e.side);function name(id){var p=team.players.find(function(x){return x.id===id;});return p?'#'+p.number+' '+displayName(p):'—';}return[e.set,team.name,e.operation,name(e.liberoId),name(e.replacedId),(e.score||[]).join(':'),e.reason||''];}));msg(c,'Тоглолтын Live цэсний Libero Home / Away товчоор сольж бүртгэнэ; ердийн сэлгээний тоонд орохгүй.');}
 function clubRallyFrames(m){var states={},frames=[];(m.log||[]).forEach(function(e){var set=Number(e.setIndex)||1,v=states[set]||(states[set]=[0,0]);if(e.pointSide==='home'||e.pointSide==='away'){v[e.pointSide==='home'?0:1]++;frames.push({set:set,score:v.slice(),side:e.pointSide,event:e.detailText||e.text||'Point',home:e.rotationHomeBefore||[],away:e.rotationAwayBefore||[]});}});return frames;}
