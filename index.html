@@ -4164,16 +4164,59 @@ var lineupAwaySel = [null,null,null,null,null,null];
 var lineupLiberoHomeSel = null;
 var lineupLiberoAwaySel = null;
 document.getElementById('btn-lineup-back').addEventListener('click',function(){if(lineupStage==='away'){lineupStage='home';renderLineupScreen();return;}if(match.setIndex>1||match.log.length){saveMatchToDB();renderSavedList();showScreen('screen-saved');return;}customConfirm('Гараа сонгохоо цуцлаад багуудаа засах уу?',function(){match=null;pendingPvpStage=null;pendingPlayoffStage=null;renderTeamsList();showScreen('screen-teams');});});
+function previousTeamStartingLineup(team){
+  var history=(DB.matches||[]).filter(function(m){
+    return m&&m.completed&&((m.homeTeamId===team.id)||(m.awayTeamId===team.id));
+  }).sort(function(a,b){return new Date(b.date||0)-new Date(a.date||0);});
+  var state=suiteState(),found=null;
+  for(var i=0;i<history.length;i++){
+    var old=history[i],side=old.homeTeamId===team.id?'home':'away';
+    var saved=state.lineups&&state.lineups[old.id];
+    var ids=saved&&Array.isArray(saved[side])?saved[side]:old[side==='home'?'rotationHome':'rotationAway'];
+    if(Array.isArray(ids)&&ids.filter(Boolean).length===6){
+      found={ids:ids.slice(0,6),libero:(saved&&(side==='home'?saved.homeLibero:saved.awayLibero))||(old.designatedLibero&&old.designatedLibero[side])||null};
+      break;
+    }
+  }
+  return found;
+}
+function lineupForNextMatch(team,side){
+  var defaults=clubCourtLineup(team,clubOfficial(match));
+  var result=[0,1,2,3,4,5].map(function(i){return defaults[i]?defaults[i].id:null;});
+  var previous=previousTeamStartingLineup(team);
+  if(!previous)return {ids:result,libero:null,fromPrevious:false};
+  var used={};
+  previous.ids.forEach(function(id,i){
+    var p=team.players.find(function(x){return x.id===id&&x.status!=='Inactive'&&rosterAllowed(match,side,x.id);});
+    if(p&&!used[p.id]){result[i]=p.id;used[p.id]=true;}
+  });
+  // Fill only positions whose previous starter is no longer eligible.
+  var pool=defaults.concat(team.players.filter(function(p){return p.status!=='Inactive'&&rosterAllowed(match,side,p.id);}));
+  for(var i=0;i<6;i++){
+    if(result[i]&&used[result[i]])continue;
+    var next=pool.find(function(p){return p&&!used[p.id];});
+    result[i]=next?next.id:null;
+    if(next)used[next.id]=true;
+  }
+  return {ids:result,libero:previous.libero,fromPrevious:true};
+}
 function openLineupSetup(){
   lineupStage = 'home';
-  var homePicks = clubCourtLineup(match.homeTeam,clubOfficial(match));
-  var awayPicks = clubCourtLineup(match.awayTeam,clubOfficial(match));
-  lineupHomeSel = [0,1,2,3,4,5].map(function(i){ return homePicks[i] ? homePicks[i].id : null; });
-  lineupAwaySel = [0,1,2,3,4,5].map(function(i){ return awayPicks[i] ? awayPicks[i].id : null; });
+  var homePicks = lineupForNextMatch(match.homeTeam,'home');
+  var awayPicks = lineupForNextMatch(match.awayTeam,'away');
+  lineupHomeSel = homePicks.ids.slice();
+  lineupAwaySel = awayPicks.ids.slice();
   if(!match.designatedLibero)match.designatedLibero={home:null,away:null};
-  function availableLibero(team,side){var prev=match.designatedLibero[side];var eligible=team.players.filter(function(p){return p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id);});return eligible.some(function(p){return p.id===prev;})?prev:(eligible[0]?eligible[0].id:null);}
-  lineupLiberoHomeSel=availableLibero(match.homeTeam,'home');
-  lineupLiberoAwaySel=availableLibero(match.awayTeam,'away');
+  function availableLibero(team,side,previous){
+    var eligible=team.players.filter(function(p){return p.position==='L'&&p.status!=='Inactive'&&rosterAllowed(match,side,p.id);});
+    return eligible.some(function(p){return p.id===previous;})?previous:(eligible[0]?eligible[0].id:null);
+  }
+  lineupLiberoHomeSel=availableLibero(match.homeTeam,'home',homePicks.libero);
+  lineupLiberoAwaySel=availableLibero(match.awayTeam,'away',awayPicks.libero);
+  var subtitle=document.getElementById('screen-lineup').querySelector('.lineup-sub');
+  if(subtitle)subtitle.textContent=(homePicks.fromPrevious||awayPicks.fromPrevious)
+    ?'Өмнөх тоглолтын гарааг автоматаар орууллаа. Байрлал дээр дарж хүссэнээрээ солино уу (P1 = Server).'
+    :'Байрлал бүр дээр дарж тоглогч сонгоно уу (P1 = Server).';
   renderLineupScreen();
   showScreen('screen-lineup');
 }
