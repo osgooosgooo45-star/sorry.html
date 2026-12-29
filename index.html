@@ -4182,23 +4182,21 @@ function previousTeamStartingLineup(team){
 }
 function lineupForNextMatch(team,side){
   var defaults=clubCourtLineup(team,clubOfficial(match));
-  var result=[0,1,2,3,4,5].map(function(i){return defaults[i]?defaults[i].id:null;});
   var previous=previousTeamStartingLineup(team);
-  if(!previous)return {ids:result,libero:null,fromPrevious:false};
-  var used={};
-  previous.ids.forEach(function(id,i){
+  var result=[null,null,null,null,null,null],used={};
+  if(previous)previous.ids.forEach(function(id,i){
     var p=team.players.find(function(x){return x.id===id&&x.status!=='Inactive'&&rosterAllowed(match,side,x.id);});
     if(p&&!used[p.id]){result[i]=p.id;used[p.id]=true;}
   });
-  // Fill only positions whose previous starter is no longer eligible.
+  // Өмнөх гараанд байхгүй болсон тоглогчийн оронд л сул байрлалыг нөхнө.
   var pool=defaults.concat(team.players.filter(function(p){return p.status!=='Inactive'&&rosterAllowed(match,side,p.id);}));
   for(var i=0;i<6;i++){
-    if(result[i]&&used[result[i]])continue;
+    if(result[i])continue;
     var next=pool.find(function(p){return p&&!used[p.id];});
     result[i]=next?next.id:null;
     if(next)used[next.id]=true;
   }
-  return {ids:result,libero:previous.libero,fromPrevious:true};
+  return {ids:result,libero:previous?previous.libero:null,fromPrevious:!!previous};
 }
 function openLineupSetup(){
   lineupStage = 'home';
