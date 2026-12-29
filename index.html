@@ -56,6 +56,13 @@
   .avatar.small{width:32px;height:32px;font-size:13px;}
   .avatar.large{width:84px;height:84px;font-size:30px;}
   .avatar img{width:100%;height:100%;object-fit:cover;}
+  .team-auto-logo{position:relative;border:2px solid rgba(255,255,255,.92);border-radius:14px!important;box-shadow:0 2px 7px rgba(0,0,0,.22),inset 0 0 0 1px rgba(255,255,255,.2);background-image:linear-gradient(145deg,var(--team-logo-color),#171923)!important;}
+  .team-auto-logo:before{content:"";position:absolute;inset:4px;border:1px solid rgba(255,255,255,.48);border-radius:10px;}
+  .team-auto-logo:after{content:"";position:absolute;width:11px;height:11px;right:3px;top:3px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:inset 0 0 0 3px var(--team-logo-color);}
+  .team-auto-logo .team-auto-mark{position:absolute;left:5px;top:3px;font-size:10px;line-height:1;color:#fff;opacity:.9;}
+  .team-auto-logo .team-auto-initials{position:relative;z-index:1;font-size:15px;font-weight:900;letter-spacing:-.5px;text-shadow:0 1px 3px rgba(0,0,0,.55);}
+  .avatar.small.team-auto-logo .team-auto-initials{font-size:11px;}
+  .avatar.large.team-auto-logo .team-auto-initials{font-size:25px;}
   .colorswatch{width:28px;height:28px;border-radius:50%;flex:0 0 auto;border:2px solid transparent;}
   .colorswatch.selected{border-color:#000;}
   .colorswatch-big{width:40px;height:40px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;}
@@ -1257,7 +1264,9 @@ function teamAvatarHtml(team, sizeCls){
   if(team.logo){
     return '<div class="'+cls+'"><img src="'+team.logo+'" alt=""></div>';
   }
-  return '<div class="'+cls+'" style="background:'+(team.color||'#8E8E93')+';">'+escapeHtml(teamInitials(team.name))+'</div>';
+  // Create a consistent team crest automatically; never overwrite saved/uploaded logos.
+  var color = team.color || '#8E8E93';
+  return '<div class="'+cls+' team-auto-logo" style="--team-logo-color:'+color+';" aria-label="'+escapeHtml(team.name)+' багийн лого"><span class="team-auto-mark">✦</span><span class="team-auto-initials">'+escapeHtml(teamInitials(team.name))+'</span></div>';
 }
 var POSITION_CATEGORY = {OH:'Oh', OPP:'Opp', MB:'Mid', S:'Set', DS:'Dig', L:'Dig'};
 var CATEGORY_LABELS = {Oh:'Oh (Outside Hitter)', Opp:'Opp (Opposite)', Mid:'Mid (Middle Blocker)', Set:'Set (Setter)', Dig:'Dig (Libero / DS)'};
