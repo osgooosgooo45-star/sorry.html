@@ -1716,7 +1716,18 @@ function generateRoundRobinFixtures(teamIds){
   return fixtures;
 }
 function findFixtureMatch(fixture, league){
-  if(league.format==='swiss'||league.licenseDivision)return DB.matches.find(function(m){return m.leagueId===league.id&&m.swissFixtureId===fixture.id;});
+  if(league.format==='swiss'||league.licenseDivision){
+    var linked=DB.matches.find(function(m){return m.leagueId===league.id&&m.swissFixtureId===fixture.id;});
+    if(linked)return linked;
+    // Older Swiss matches may have been saved without swissFixtureId.
+    // Recover only an unambiguous match for this exact team pairing; never alter match data.
+    var candidates=DB.matches.filter(function(m){
+      return m.leagueId===league.id&&
+        ((m.homeTeamId===fixture.homeTeamId&&m.awayTeamId===fixture.awayTeamId)||
+         (m.homeTeamId===fixture.awayTeamId&&m.awayTeamId===fixture.homeTeamId));
+    });
+    return candidates.length===1?candidates[0]:null;
+  }
   if(fixture.matchId){
     var m = DB.matches.find(function(x){return x.id===fixture.matchId;});
     if(m) return m;
